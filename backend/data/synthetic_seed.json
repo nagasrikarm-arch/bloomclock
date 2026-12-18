@@ -1,0 +1,809 @@
+{
+  "dataset_label": "ILLUSTRATIVE SYNTHETIC DATA — fictional records for software demonstration only; not florist research.",
+  "batches": [
+    {
+      "seed_key": "synthetic-peony-001",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-08-30",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 60,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 15°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-08-31",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-01",
+          "stage": "Half-open",
+          "notes": "Illustrative check; several stems opening.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-02",
+          "stage": "Fully open",
+          "notes": "Illustrative check; opened before the planned date.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-1",
+        "recorded_on": "2026-09-07",
+        "actual_stage": "Fully open",
+        "stems_used": 40,
+        "notes": "ILLUSTRATIVE CASE: opened too early for the desired event-ready stage.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-002",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-09-04",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 55,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 16°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-09-05",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; unchanged.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-06",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour beginning.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-07",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; reached requested stage.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-1",
+        "recorded_on": "2026-09-07",
+        "actual_stage": "Event-ready",
+        "stems_used": 40,
+        "notes": "ILLUSTRATIVE CASE: appeared ready at the desired time.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-003",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-09-10",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 48,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 14°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-09-11",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; no visible change.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-12",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour just visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-13",
+          "stage": "Half-open",
+          "notes": "Illustrative check; still short of requested stage.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Half-open",
+        "stems_used": 36,
+        "notes": "ILLUSTRATIVE CASE: opened too late to reach the requested full bloom.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-004",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-09-15",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 50,
+      "notes": "ILLUSTRATIVE: hydration delayed; cool storage, 13°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-09-16",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; buds remained tight.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-18",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; little visible change.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-20",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; did not open as expected.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Tight bud",
+        "stems_used": 30,
+        "notes": "ILLUSTRATIVE CASE: did not open as expected; handling and maturity are unknown factors.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-005",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-09-22",
+      "initial_bloom_stage": "Half-open",
+      "quantity": 42,
+      "notes": "ILLUSTRATIVE: handling details recorded; observation history intentionally sparse.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-09-23",
+          "stage": "Half-open",
+          "notes": "Illustrative single check only; insufficient observation history.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Half-open",
+        "stems_used": 32,
+        "notes": "ILLUSTRATIVE CASE: outcome recorded, but only one dated observation is available.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-006",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-09-28",
+      "initial_bloom_stage": "Showing colour",
+      "quantity": 64,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 16°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-09-29",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-09-30",
+          "stage": "Half-open",
+          "notes": "Illustrative check; opening continued.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-01",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; reached desired stage.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Event-ready",
+        "stems_used": 50,
+        "notes": "ILLUSTRATIVE CASE: reached the requested stage on the event date.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-007",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-10-03",
+      "initial_bloom_stage": "Showing colour",
+      "quantity": 38,
+      "notes": "ILLUSTRATIVE: warm holding area, 23°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-10-04",
+          "stage": "Half-open",
+          "notes": "Illustrative check; several stems advanced.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-05",
+          "stage": "Fully open",
+          "notes": "Illustrative check; passed the desired stage early.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Fully open",
+        "stems_used": 32,
+        "notes": "ILLUSTRATIVE CASE: opened too early for the requested half-open stage.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-008",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-10-08",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 45,
+      "notes": "ILLUSTRATIVE: cool storage, 14°C; hydration timing noted.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-10-09",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; tight buds.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-11",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-13",
+          "stage": "Half-open",
+          "notes": "Illustrative check; still short of full bloom.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Half-open",
+        "stems_used": 40,
+        "notes": "ILLUSTRATIVE CASE: opened too late for the desired fully open stage.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-009",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-10-17",
+      "initial_bloom_stage": "Half-open",
+      "quantity": 70,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 16°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-10-18",
+          "stage": "Half-open",
+          "notes": "Illustrative check; half-open on arrival.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-19",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; reached requested display stage.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-20",
+          "stage": "Fully open",
+          "notes": "Illustrative check; continued opening.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-2",
+        "recorded_on": "2026-10-20",
+        "actual_stage": "Event-ready",
+        "stems_used": 60,
+        "notes": "ILLUSTRATIVE CASE: reached the requested stage for the event.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-010",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-10-21",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 52,
+      "notes": "ILLUSTRATIVE: handling recorded; environmental details incomplete.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-10-22",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; no visible change.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-24",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; remained closed.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-10-26",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; did not reach requested stage in time.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Showing colour",
+        "stems_used": 45,
+        "notes": "ILLUSTRATIVE CASE: opened later than desired; missing environmental details limit interpretation.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-011",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-10-29",
+      "initial_bloom_stage": "Showing colour",
+      "quantity": 44,
+      "notes": "ILLUSTRATIVE: cool room, hydration recorded.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-10-30",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour showing.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-01",
+          "stage": "Half-open",
+          "notes": "Illustrative check; progressed.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-03",
+          "stage": "Half-open",
+          "notes": "Illustrative check; not fully open by event.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Half-open",
+        "stems_used": 40,
+        "notes": "ILLUSTRATIVE CASE: opened too late for the fully open target.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-012",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-11-04",
+      "initial_bloom_stage": "Fully open",
+      "quantity": 35,
+      "notes": "ILLUSTRATIVE: warm holding area, 22°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-04",
+          "stage": "Fully open",
+          "notes": "Illustrative check; already open on arrival.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-05",
+          "stage": "Fully open",
+          "notes": "Illustrative check; remained open.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Fully open",
+        "stems_used": 30,
+        "notes": "ILLUSTRATIVE CASE: too advanced for the requested half-open display stage.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-013",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-11-08",
+      "initial_bloom_stage": "Half-open",
+      "quantity": 62,
+      "notes": "ILLUSTRATIVE: hydrated promptly; handling notes complete.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-09",
+          "stage": "Half-open",
+          "notes": "Illustrative check; half-open.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-10",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; desired stage reached.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-11",
+          "stage": "Fully open",
+          "notes": "Illustrative check; further opening observed.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Event-ready",
+        "stems_used": 50,
+        "notes": "ILLUSTRATIVE CASE: ready at the desired time.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-014",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-11-12",
+      "initial_bloom_stage": "Fully open",
+      "quantity": 40,
+      "notes": "ILLUSTRATIVE: cool room, handling details recorded.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-12",
+          "stage": "Fully open",
+          "notes": "Illustrative check; full bloom on arrival.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-13",
+          "stage": "Fully open",
+          "notes": "Illustrative check; remained open.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Fully open",
+        "stems_used": 36,
+        "notes": "ILLUSTRATIVE CASE: open and usable at requested time.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-015",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-11-16",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 58,
+      "notes": "ILLUSTRATIVE: handling details partly missing; observation history intentionally sparse.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-17",
+          "stage": "Tight bud",
+          "notes": "Illustrative single check only; insufficient observation history.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Tight bud",
+        "stems_used": 45,
+        "notes": "ILLUSTRATIVE CASE: did not open as expected; sparse daily records prevent stronger conclusions.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-016",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-11-19",
+      "initial_bloom_stage": "Showing colour",
+      "quantity": 46,
+      "notes": "ILLUSTRATIVE: cool room, hydration timing unrecorded.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-20",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-22",
+          "stage": "Half-open",
+          "notes": "Illustrative check; progressed.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-24",
+          "stage": "Half-open",
+          "notes": "Illustrative check; still not fully open.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Half-open",
+        "stems_used": 40,
+        "notes": "ILLUSTRATIVE CASE: opened late relative to the requested fully open target.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-017",
+      "flower": "Peony",
+      "cultivar": "Sarah Bernhardt",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-11-26",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 75,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 16°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-11-27",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour showing.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-28",
+          "stage": "Half-open",
+          "notes": "Illustrative check; progressed.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-11-29",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; reached target.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-3",
+        "recorded_on": "2026-11-29",
+        "actual_stage": "Event-ready",
+        "stems_used": 65,
+        "notes": "ILLUSTRATIVE CASE: at desired stage on event date.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-018",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Morrowfield Floral (fictional)",
+      "received_date": "2026-11-30",
+      "initial_bloom_stage": "Showing colour",
+      "quantity": 39,
+      "notes": "ILLUSTRATIVE: hydration not recorded; cool storage reported.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-12-01",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-12-03",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; little change.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-12-05",
+          "stage": "Half-open",
+          "notes": "Illustrative check; opening slower than desired.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-4",
+        "recorded_on": "2026-12-17",
+        "actual_stage": "Half-open",
+        "stems_used": 34,
+        "notes": "ILLUSTRATIVE CASE: did not reach the desired fully open stage.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-019",
+      "flower": "Peony",
+      "cultivar": "Duchesse de Nemours",
+      "supplier": "Moonpetal Farm (fictional)",
+      "received_date": "2026-12-07",
+      "initial_bloom_stage": "Tight bud",
+      "quantity": 54,
+      "notes": "ILLUSTRATIVE: hydrated promptly; cool room, 15°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-12-08",
+          "stage": "Tight bud",
+          "notes": "Illustrative check; buds tight.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-12-10",
+          "stage": "Showing colour",
+          "notes": "Illustrative check; colour visible.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-12-12",
+          "stage": "Event-ready",
+          "notes": "Illustrative check; reached requested stage.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-4",
+        "recorded_on": "2026-12-17",
+        "actual_stage": "Event-ready",
+        "stems_used": 48,
+        "notes": "ILLUSTRATIVE CASE: ready at the desired time.",
+        "is_synthetic": true
+      }
+    },
+    {
+      "seed_key": "synthetic-peony-020",
+      "flower": "Peony",
+      "cultivar": "Coral Charm",
+      "supplier": "Willowglass Blooms (fictional)",
+      "received_date": "2026-12-14",
+      "initial_bloom_stage": "Half-open",
+      "quantity": 41,
+      "notes": "ILLUSTRATIVE: warmer holding area, 21°C.",
+      "is_synthetic": true,
+      "observations": [
+        {
+          "date": "2026-12-15",
+          "stage": "Half-open",
+          "notes": "Illustrative check; half-open on arrival.",
+          "is_synthetic": true
+        },
+        {
+          "date": "2026-12-16",
+          "stage": "Fully open",
+          "notes": "Illustrative check; advanced quickly.",
+          "is_synthetic": true
+        }
+      ],
+      "outcome": {
+        "event_key": "past-event-4",
+        "recorded_on": "2026-12-17",
+        "actual_stage": "Fully open",
+        "stems_used": 36,
+        "notes": "ILLUSTRATIVE CASE: opened earlier than the planned half-open display.",
+        "is_synthetic": true
+      }
+    }
+  ],
+  "events": [
+    {
+      "seed_key": "synthetic-past-event-1",
+      "name": "Illustrative September wedding",
+      "flower_name": "Peony",
+      "event_date": "2026-09-07",
+      "desired_stage": "Event-ready",
+      "stem_count": 40,
+      "is_synthetic": true,
+      "completed": true
+    },
+    {
+      "seed_key": "synthetic-past-event-2",
+      "name": "Illustrative October celebration",
+      "flower_name": "Peony",
+      "event_date": "2026-10-20",
+      "desired_stage": "Fully open",
+      "stem_count": 40,
+      "is_synthetic": true,
+      "completed": true
+    },
+    {
+      "seed_key": "synthetic-past-event-3",
+      "name": "Illustrative November showcase",
+      "flower_name": "Peony",
+      "event_date": "2026-11-29",
+      "desired_stage": "Event-ready",
+      "stem_count": 50,
+      "is_synthetic": true,
+      "completed": true
+    },
+    {
+      "seed_key": "synthetic-past-event-4",
+      "name": "Illustrative December showcase",
+      "flower_name": "Peony",
+      "event_date": "2026-12-17",
+      "desired_stage": "Event-ready",
+      "stem_count": 35,
+      "is_synthetic": true,
+      "completed": true
+    },
+    {
+      "seed_key": "synthetic-upcoming-event-1",
+      "name": "Illustrative January wedding A",
+      "flower_name": "Peony",
+      "event_date": "2027-01-09",
+      "desired_stage": "Event-ready",
+      "stem_count": 45,
+      "is_synthetic": true,
+      "completed": false
+    },
+    {
+      "seed_key": "synthetic-upcoming-event-2",
+      "name": "Illustrative January wedding B",
+      "flower_name": "Peony",
+      "event_date": "2027-01-16",
+      "desired_stage": "Half-open",
+      "stem_count": 60,
+      "is_synthetic": true,
+      "completed": false
+    },
+    {
+      "seed_key": "synthetic-upcoming-event-3",
+      "name": "Illustrative January gala",
+      "flower_name": "Peony",
+      "event_date": "2027-01-23",
+      "desired_stage": "Fully open",
+      "stem_count": 35,
+      "is_synthetic": true,
+      "completed": false
+    }
+  ]
+}

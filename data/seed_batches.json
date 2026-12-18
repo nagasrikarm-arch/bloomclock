@@ -1,0 +1,5 @@
+[
+  {"batch_id":"DEMO-001","flower":"peony","cultivar":"Sarah Bernhardt","harvest_date":"2026-05-10","conditioning_start":"2026-05-12","event_date":"2026-05-16","temperature_c":20,"stem_count":40,"outcome":"Most stems reached half-open stage the evening before the event.","fictional":true},
+  {"batch_id":"DEMO-002","flower":"tulip","cultivar":"Apricot Beauty","harvest_date":"2026-04-02","conditioning_start":"2026-04-03","event_date":"2026-04-05","temperature_c":18,"stem_count":60,"outcome":"Opened evenly by event morning.","fictional":true},
+  {"batch_id":"DEMO-003","flower":"rose","cultivar":"Garden rose","harvest_date":"2026-03-18","conditioning_start":"2026-03-19","event_date":"2026-03-22","temperature_c":21,"stem_count":30,"outcome":"A few tighter buds needed another day; inspect maturity when planning.","fictional":true}
+]

@@ -1,11 +1,12 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Request
 
 from app.algorithms.batch_matcher import match_and_rank_batches
 from app.database import connect
 from app.models.workflow import BatchCreate, BatchUpdate, EventCreate, ObservationCreate, OutcomeCreate
 from app.services.hindsight_service import HindsightOperationError, hindsight_service
+from app.auth import current_user, owner_id
 
-router = APIRouter(tags=["BloomClock workflow"])
+router = APIRouter(tags=["BloomClock workflow"], dependencies=[Depends(current_user)])
 
 
 def row_dict(row):
@@ -40,15 +41,15 @@ def event_response(row):
     return result
 
 
-def label_synthetic_memories(memories: list[dict]) -> list[dict]:
+def label_synthetic_memories(memories: list[dict], user_id: int) -> list[dict]:
     """Mark recalled demo records using their narrative or local batch record."""
     batch_ids = {str(batch_id) for item in memories for batch_id in item["batch_ids"]}
     synthetic_ids = set()
     if batch_ids:
         with connect() as db:
             rows = db.execute(
-                f"SELECT id FROM batches WHERE is_synthetic=1 AND CAST(id AS TEXT) IN ({','.join('?' for _ in batch_ids)})",
-                tuple(batch_ids),
+                f"SELECT id FROM batches WHERE owner_id=? AND is_synthetic=1 AND CAST(id AS TEXT) IN ({','.join('?' for _ in batch_ids)})",
+                (user_id, *tuple(batch_ids)),
             ).fetchall()
         synthetic_ids = {str(row["id"]) for row in rows}
     for item in memories:
@@ -60,34 +61,34 @@ def label_synthetic_memories(memories: list[dict]) -> list[dict]:
 
 
 @router.get("/batches")
-def list_batches():
+def list_batches(request: Request):
     with connect() as db:
         rows = db.execute("""SELECT b.*,
             (SELECT o.bloom_stage FROM observations o WHERE o.batch_id=b.id ORDER BY o.observed_on DESC, o.id DESC LIMIT 1) AS latest_observed_stage,
             (SELECT o.observed_on FROM observations o WHERE o.batch_id=b.id ORDER BY o.observed_on DESC, o.id DESC LIMIT 1) AS latest_observed_on
-            FROM batches b WHERE b.is_historical=0 ORDER BY b.received_date DESC, b.id DESC""").fetchall()
+            FROM batches b WHERE b.owner_id=? AND b.is_historical=0 ORDER BY b.received_date DESC, b.id DESC""", (owner_id(request),)).fetchall()
     return [batch_response(r) for r in rows]
 
 
 @router.post("/batches", status_code=201)
-def create_batch(payload: BatchCreate):
+def create_batch(payload: BatchCreate, request: Request):
     with connect() as db:
         cursor = db.execute(
             """INSERT INTO batches(flower,cultivar,supplier,received_date,quantity,current_stage,
-               initial_bloom_stage,notes,is_synthetic) VALUES(?,?,?,?,?,?,?,?,?)""",
+               initial_bloom_stage,notes,is_synthetic,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?)""",
             (payload.flower, payload.cultivar, payload.supplier, payload.received_date.isoformat(),
              payload.quantity, payload.current_stage, payload.current_stage, payload.notes.strip(),
-             int(payload.is_synthetic)),
+             int(payload.is_synthetic), owner_id(request)),
         )
         return batch_response(db.execute("SELECT * FROM batches WHERE id=?", (cursor.lastrowid,)).fetchone())
 
 
 @router.put("/batches/{batch_id}")
-def update_batch(batch_id: int, payload: BatchUpdate):
+def update_batch(batch_id: int, payload: BatchUpdate, request: Request):
     with connect() as db:
         cursor = db.execute(
             """UPDATE batches SET flower=?,cultivar=?,supplier=?,received_date=?,quantity=?,
-               initial_bloom_stage=?,notes=? WHERE id=?""",
+               initial_bloom_stage=?,notes=? WHERE id=? AND owner_id=?""",
             (
                 payload.flower,
                 payload.cultivar,
@@ -96,7 +97,7 @@ def update_batch(batch_id: int, payload: BatchUpdate):
                 payload.quantity,
                 payload.initial_bloom_stage,
                 payload.notes.strip(),
-                batch_id,
+                batch_id, owner_id(request),
             ),
         )
         if cursor.rowcount == 0:
@@ -105,9 +106,9 @@ def update_batch(batch_id: int, payload: BatchUpdate):
 
 
 @router.post("/batches/{batch_id}/observations", status_code=201)
-async def add_observation(batch_id: int, payload: ObservationCreate):
+async def add_observation(batch_id: int, payload: ObservationCreate, request: Request):
     with connect() as db:
-        batch = row_dict(db.execute("SELECT * FROM batches WHERE id=?", (batch_id,)).fetchone())
+        batch = row_dict(db.execute("SELECT * FROM batches WHERE id=? AND owner_id=?", (batch_id, owner_id(request))).fetchone())
         if not batch:
             raise HTTPException(404, "Batch not found")
         previous = db.execute(
@@ -115,7 +116,7 @@ async def add_observation(batch_id: int, payload: ObservationCreate):
             (batch_id,),
         ).fetchone()
         previous_stage = previous["bloom_stage"] if previous else batch["current_stage"]
-        cursor = db.execute("INSERT INTO observations(batch_id,observed_on,bloom_stage,notes) VALUES(?,?,?,?)", (batch_id, payload.observed_on.isoformat(), payload.bloom_stage.strip(), payload.notes.strip()))
+        cursor = db.execute("INSERT INTO observations(batch_id,observed_on,bloom_stage,notes,owner_id) VALUES(?,?,?,?,?)", (batch_id, payload.observed_on.isoformat(), payload.bloom_stage.strip(), payload.notes.strip(), owner_id(request)))
         latest = db.execute("SELECT MAX(observed_on) AS observed_on FROM observations WHERE batch_id=?", (batch_id,)).fetchone()["observed_on"]
         if payload.observed_on.isoformat() >= latest:
             db.execute("UPDATE batches SET current_stage=? WHERE id=?", (payload.bloom_stage.strip(), batch_id))
@@ -130,17 +131,8 @@ async def add_observation(batch_id: int, payload: ObservationCreate):
     observation["memory_status"] = "skipped" if not meaningful else "not_saved"
     if meaningful:
         narrative = _batch_memory_narrative(batch, observations)
-        try:
-            await hindsight_service.retain(
-                content=narrative,
-                context="Meaningful daily flower-batch bloom observation",
-                metadata={"batch_id": str(batch_id), "kind": "daily_observation"},
-            )
-            observation["memory_saved"] = True
-            observation["memory_status"] = "connected"
-        except HindsightOperationError as exc:
-            observation["memory_status"] = exc.code
-            observation["memory_error"] = hindsight_service.message_for(exc.code)
+        observation["memory_status"] = "disabled_for_multi_user_isolation"
+        observation["memory_error"] = "Shared Hindsight memory is disabled until tenant isolation is available."
     return observation
 
 
@@ -170,47 +162,47 @@ def _batch_memory_narrative(batch: dict, observations: list[dict], final_outcome
 
 
 @router.get("/batches/{batch_id}/observations")
-def list_observations(batch_id: int):
+def list_observations(batch_id: int, request: Request):
     with connect() as db:
-        if not db.execute("SELECT id FROM batches WHERE id=?", (batch_id,)).fetchone():
+        if not db.execute("SELECT id FROM batches WHERE id=? AND owner_id=?", (batch_id, owner_id(request))).fetchone():
             raise HTTPException(404, "Batch not found")
-        rows = db.execute("SELECT * FROM observations WHERE batch_id=? ORDER BY observed_on,id", (batch_id,)).fetchall()
+        rows = db.execute("SELECT * FROM observations WHERE batch_id=? AND owner_id=? ORDER BY observed_on,id", (batch_id, owner_id(request))).fetchall()
     return [dict(r) for r in rows]
 
 
 @router.get("/batches/{batch_id}/outcomes")
-def list_batch_outcomes(batch_id: int):
+def list_batch_outcomes(batch_id: int, request: Request):
     """Return recorded event outcomes associated with one batch."""
     with connect() as db:
-        if not db.execute("SELECT id FROM batches WHERE id=?", (batch_id,)).fetchone():
+        if not db.execute("SELECT id FROM batches WHERE id=? AND owner_id=?", (batch_id, owner_id(request))).fetchone():
             raise HTTPException(404, "Batch not found")
         rows = db.execute(
             "SELECT o.*,e.name AS event_name,e.event_date,e.flower_name,e.desired_stage "
             "FROM outcomes o JOIN events e ON e.id=o.event_id "
-            "WHERE o.batch_id=? ORDER BY o.recorded_on DESC,o.id DESC",
-            (batch_id,),
+            "WHERE o.batch_id=? AND o.owner_id=? AND e.owner_id=? ORDER BY o.recorded_on DESC,o.id DESC",
+            (batch_id, owner_id(request), owner_id(request)),
         ).fetchall()
     return [dict(row) for row in rows]
 
 
 @router.get("/events")
-def list_events():
+def list_events(request: Request):
     with connect() as db:
-        rows = db.execute("SELECT * FROM events ORDER BY event_date,id").fetchall()
+        rows = db.execute("SELECT * FROM events WHERE owner_id=? ORDER BY event_date,id", (owner_id(request),)).fetchall()
     return [event_response(r) for r in rows]
 
 
 @router.post("/events", status_code=201)
-async def create_event(payload: EventCreate):
+async def create_event(payload: EventCreate, request: Request):
     with connect() as db:
         cursor = db.execute(
-            "INSERT INTO events(name,flower_name,event_date,desired_stage,stem_count) VALUES(?,?,?,?,?)",
-            (payload.name, payload.flower_name, payload.event_date.isoformat(), payload.desired_stage, payload.stem_count),
+            "INSERT INTO events(name,flower_name,event_date,desired_stage,stem_count,owner_id) VALUES(?,?,?,?,?,?)",
+            (payload.name, payload.flower_name, payload.event_date.isoformat(), payload.desired_stage, payload.stem_count, owner_id(request)),
         )
         event = event_response(db.execute("SELECT * FROM events WHERE id=?", (cursor.lastrowid,)).fetchone())
         inventory = db.execute(
-            "SELECT id,flower,cultivar,initial_bloom_stage,notes FROM batches WHERE (?='' OR lower(flower)=lower(?)) ORDER BY id DESC LIMIT 20",
-            (payload.flower_name, payload.flower_name),
+            "SELECT id,flower,cultivar,initial_bloom_stage,notes FROM batches WHERE owner_id=? AND (?='' OR lower(flower)=lower(?)) ORDER BY id DESC LIMIT 20",
+            (owner_id(request), payload.flower_name, payload.flower_name),
         ).fetchall()
     batch_context = "; ".join(
         f"Batch ID: {row['id']}, {row['flower']} {row['cultivar']}, starting stage {row['initial_bloom_stage']}, handling: {row['notes']}"
@@ -221,12 +213,7 @@ async def create_event(payload: EventCreate):
         f"target date {payload.event_date.isoformat()}; required bloom stage {payload.desired_stage}; "
         f"required quantity {payload.stem_count}. Comparable current inventory: {batch_context or 'not available'}"
     )
-    try:
-        memories = await hindsight_service.recall(query)
-        memory_status = "connected"
-        memory_error = None
-    except HindsightOperationError as exc:
-        memories, memory_status, memory_error = [], exc.code, exc.code
+    memories, memory_status, memory_error = [], "disabled_for_multi_user_isolation", None
     event["historical_memories"] = memories
     event["memory_status"] = memory_status
     if memory_error:
@@ -235,29 +222,20 @@ async def create_event(payload: EventCreate):
 
 
 @router.get("/events/{event_id}/recommendations")
-async def recommendations(event_id: int):
+async def recommendations(event_id: int, request: Request):
     with connect() as db:
-        event = row_dict(db.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone())
+        event = row_dict(db.execute("SELECT * FROM events WHERE id=? AND owner_id=?", (event_id, owner_id(request))).fetchone())
         if not event:
             raise HTTPException(404, "Event not found")
-        batches = [dict(r) for r in db.execute("""SELECT b.*, COALESCE((SELECT o.bloom_stage FROM observations o WHERE o.batch_id=b.id ORDER BY o.observed_on DESC,o.id DESC LIMIT 1),b.current_stage) AS current_bloom_stage, b.quantity AS available_quantity, b.flower AS flower_name FROM batches b""").fetchall()]
-        history_rows = db.execute("""SELECT b.id AS batch_id,b.flower AS flower_name,b.cultivar,b.initial_bloom_stage,b.notes AS handling_conditions,b.is_synthetic,o.actual_stage AS actual_outcome,o.recorded_on,e.event_date,e.desired_stage FROM outcomes o JOIN batches b ON b.id=o.batch_id JOIN events e ON e.id=o.event_id ORDER BY o.recorded_on DESC LIMIT 100""").fetchall()
+        batches = [dict(r) for r in db.execute("""SELECT b.*, COALESCE((SELECT o.bloom_stage FROM observations o WHERE o.batch_id=b.id AND o.owner_id=? ORDER BY o.observed_on DESC,o.id DESC LIMIT 1),b.current_stage) AS current_bloom_stage, b.quantity AS available_quantity, b.flower AS flower_name FROM batches b WHERE b.owner_id=?""", (owner_id(request), owner_id(request))).fetchall()]
+        history_rows = db.execute("""SELECT b.id AS batch_id,b.flower AS flower_name,b.cultivar,b.initial_bloom_stage,b.notes AS handling_conditions,b.is_synthetic,o.actual_stage AS actual_outcome,o.recorded_on,e.event_date,e.desired_stage FROM outcomes o JOIN batches b ON b.id=o.batch_id JOIN events e ON e.id=o.event_id WHERE o.owner_id=? AND b.owner_id=? AND e.owner_id=? ORDER BY o.recorded_on DESC LIMIT 100""", (owner_id(request), owner_id(request), owner_id(request))).fetchall()
     comparable_context = "; ".join(
         f"Batch ID: {b['id']}; {b['flower']} {b['cultivar']}; current stage {b['current_bloom_stage']}; "
         f"initial stage {b['initial_bloom_stage']}; handling {b['notes']}"
         for b in batches if not event["flower_name"] or b["flower"].casefold() == event["flower_name"].casefold()
     )
-    try:
-        memories = await hindsight_service.recall(
-            f"Historical batch experiences for {event['flower_name'] or 'cut flowers'}; "
-            f"target date {event['event_date']}; required stage {event['desired_stage']}; "
-            f"quantity {event['stem_count']}; current comparable batches: {comparable_context or 'none'}"
-        )
-        memory_status = "connected"
-        memory_error = None
-    except HindsightOperationError as exc:
-        memories, memory_status, memory_error = [], exc.code, exc.code
-    label_synthetic_memories(memories)
+    memories, memory_status, memory_error = [], "disabled_for_multi_user_isolation", None
+    label_synthetic_memories(memories, owner_id(request))
     retrieved_ids = {str(batch_id) for item in memories for batch_id in item["batch_ids"]}
     matched_history = [dict(row) for row in history_rows if str(row["batch_id"]) in retrieved_ids]
     ranking = match_and_rank_batches(
@@ -288,23 +266,23 @@ async def recommendations(event_id: int):
 
 
 @router.post("/events/{event_id}/outcomes", status_code=201)
-async def record_outcome(event_id: int, payload: OutcomeCreate):
+async def record_outcome(event_id: int, payload: OutcomeCreate, request: Request):
     with connect() as db:
-        event = row_dict(db.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone())
+        event = row_dict(db.execute("SELECT * FROM events WHERE id=? AND owner_id=?", (event_id, owner_id(request))).fetchone())
         if not event:
             raise HTTPException(404, "Event not found")
-        batch = row_dict(db.execute("SELECT * FROM batches WHERE id=?", (payload.batch_id,)).fetchone()) if payload.batch_id else None
+        batch = row_dict(db.execute("SELECT * FROM batches WHERE id=? AND owner_id=?", (payload.batch_id, owner_id(request))).fetchone()) if payload.batch_id else None
         if payload.batch_id and not batch:
             raise HTTPException(404, "Batch not found")
         if batch and payload.stems_used > batch["quantity"]:
             raise HTTPException(400, "Stems used cannot exceed the batch quantity")
-        cursor = db.execute("INSERT INTO outcomes(event_id,batch_id,recorded_on,actual_stage,stems_used,notes) VALUES(?,?,?,?,?,?)", (event_id, payload.batch_id, payload.recorded_on.isoformat(), payload.actual_stage.strip(), payload.stems_used, payload.notes.strip()))
+        cursor = db.execute("INSERT INTO outcomes(event_id,batch_id,recorded_on,actual_stage,stems_used,notes,owner_id) VALUES(?,?,?,?,?,?,?)", (event_id, payload.batch_id, payload.recorded_on.isoformat(), payload.actual_stage.strip(), payload.stems_used, payload.notes.strip(), owner_id(request)))
         if batch:
-            db.execute("UPDATE batches SET quantity=MAX(0,quantity-?) WHERE id=?", (payload.stems_used, batch["id"]))
+            db.execute("UPDATE batches SET quantity=MAX(0,quantity-?) WHERE id=? AND owner_id=?", (payload.stems_used, batch["id"], owner_id(request)))
         outcome_id = cursor.lastrowid
         observations = [dict(row) for row in db.execute(
-            "SELECT observed_on,bloom_stage,notes FROM observations WHERE batch_id=? ORDER BY observed_on,id",
-            (batch["id"],),
+            "SELECT observed_on,bloom_stage,notes FROM observations WHERE batch_id=? AND owner_id=? ORDER BY observed_on,id",
+            (batch["id"], owner_id(request)),
         ).fetchall()] if batch else []
     if not batch:
         # Keep an explicit, identifiable outcome memory even when no inventory
@@ -323,18 +301,6 @@ async def record_outcome(event_id: int, payload: OutcomeCreate):
             "notes": payload.notes,
         }
         narrative = _batch_memory_narrative(batch, observations, final)
-    try:
-        await hindsight_service.retain(
-            content=narrative,
-            context="Final flower-batch outcome for an event; a historical experience, not a guarantee.",
-            metadata={"batch_id": str(batch["id"]) if batch else "unspecified", "outcome_id": str(outcome_id), "kind": "final_outcome"},
-        )
-        return {"outcome_id": outcome_id, "stored_in_sqlite": True, "stored_in_hindsight": True, "memory_status": "connected"}
-    except HindsightOperationError as exc:
-        return {
-            "outcome_id": outcome_id,
-            "stored_in_sqlite": True,
-            "stored_in_hindsight": False,
-            "memory_status": exc.code,
-            "memory_error": hindsight_service.message_for(exc.code),
-        }
+    return {"outcome_id": outcome_id, "stored_in_sqlite": True, "stored_in_hindsight": False,
+            "memory_status": "disabled_for_multi_user_isolation",
+            "memory_error": "Shared Hindsight memory is disabled until tenant isolation is available."}

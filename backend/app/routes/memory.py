@@ -1,30 +1,31 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends, Request
 
 from app.models.memory import MemoryReflectRequest
 from app.services.hindsight_service import HindsightOperationError, hindsight_service
 from app.database import connect
+from app.auth import current_user, owner_id
 
-router = APIRouter(prefix="/memory", tags=["Hindsight memory"])
+router = APIRouter(prefix="/memory", tags=["Hindsight memory"], dependencies=[Depends(current_user)])
 
 
 @router.get("/activity")
-def memory_activity():
+def memory_activity(request: Request):
     """List recent local experience records without claiming Hindsight retention."""
     with connect() as db:
         rows = db.execute("""
             SELECT * FROM (
                 SELECT 'observation' AS kind,o.observed_on AS activity_date,o.batch_id,
                     b.flower,b.cultivar,o.bloom_stage AS detail,o.notes,b.is_synthetic
-                FROM observations o JOIN batches b ON b.id=o.batch_id
+                FROM observations o JOIN batches b ON b.id=o.batch_id WHERE o.owner_id=?
                 UNION ALL
                 SELECT 'outcome' AS kind,o.recorded_on AS activity_date,o.batch_id,
                     COALESCE(b.flower,e.flower_name,'Flowers') AS flower,
                     COALESCE(b.cultivar,'') AS cultivar,o.actual_stage AS detail,
                     o.notes,CASE WHEN b.is_synthetic=1 OR e.is_synthetic=1 THEN 1 ELSE 0 END AS is_synthetic
                 FROM outcomes o JOIN events e ON e.id=o.event_id
-                LEFT JOIN batches b ON b.id=o.batch_id
+                LEFT JOIN batches b ON b.id=o.batch_id WHERE o.owner_id=?
             ) ORDER BY activity_date DESC LIMIT 8
-        """).fetchall()
+        """, (owner_id(request), owner_id(request))).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -38,7 +39,8 @@ def _raise_memory_error(error: HindsightOperationError) -> None:
 @router.get("/status")
 async def get_memory_status():
     """Check credentials, network access, and the configured existing bank."""
-    return await hindsight_service.status()
+    return {"status": "disabled_for_multi_user_isolation", "configured": False,
+            "message": "Shared Hindsight memory is disabled until tenant isolation is available."}
 
 
 @router.get("/recall")
@@ -59,10 +61,7 @@ async def recall_memories(
     if event_date.strip():
         query_parts.append(f"by {event_date.strip()}")
     query = "; ".join(query_parts)
-    try:
-        memories = await hindsight_service.recall(query)
-    except HindsightOperationError as exc:
-        _raise_memory_error(exc)
+    raise HTTPException(503, "Shared Hindsight memory is disabled until tenant isolation is available.")
     recalled_ids = {str(batch_id) for item in memories for batch_id in item["batch_ids"]}
     synthetic_ids = set()
     if recalled_ids:
@@ -82,6 +81,7 @@ async def recall_memories(
 
 @router.post("/reflect")
 async def reflect_on_memories(payload: MemoryReflectRequest):
+    raise HTTPException(503, "Shared Hindsight memory is disabled until tenant isolation is available.")
     query = (
         f"{payload.query.strip()} Summarize the relevant recorded flower-batch experiences and what happened. "
         "State the limits of the historical evidence, distinguish recorded outcomes from uncertain estimates, "

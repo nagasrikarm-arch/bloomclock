@@ -1,6 +1,7 @@
 """API tests using a temporary SQLite database with no external services."""
 import tempfile
 import unittest
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,21 +16,83 @@ from app.services.hindsight_service import HindsightOperationError, hindsight_se
 
 class BloomClockApiTests(unittest.TestCase):
     def setUp(self):
+        self.cookie_patch = patch.dict("os.environ", {"COOKIE_SECURE": "false", "FRONTEND_ORIGINS": "http://127.0.0.1:5173"})
+        self.cookie_patch.start()
         self.temp_dir = tempfile.TemporaryDirectory()
         self.original_db_path = database.DB_PATH
         database.DB_PATH = Path(self.temp_dir.name) / "test-bloomclock.db"
         self.client_context = TestClient(app)
         self.client = self.client_context.__enter__()
+        auth = self.client.post("/api/auth/register", json={"email": "owner@example.test", "password": "correct horse battery staple"})
+        self.assertEqual(auth.status_code, 201, auth.text)
+        check = self.client.get("/api/auth/session")
+        self.assertEqual(check.status_code, 200, f"session failed; cookie_present={bool(self.client.cookies)}")
+        self.client.headers.update({"X-CSRF-Token": auth.json()["csrf_token"], "Origin": "http://127.0.0.1:5173"})
 
     def tearDown(self):
         self.client_context.__exit__(None, None, None)
         database.DB_PATH = self.original_db_path
         self.temp_dir.cleanup()
+        self.cookie_patch.stop()
 
     def test_health_endpoint(self):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
+
+    def test_auth_and_tenant_isolation(self):
+        self.assertEqual(self.client.get("/batches").status_code, 200)
+        second = TestClient(app)
+        auth = second.post("/api/auth/register", json={"email": "second@example.test", "password": "correct horse battery staple"})
+        second.headers.update({"X-CSRF-Token": auth.json()["csrf_token"], "Origin": "http://127.0.0.1:5173"})
+        first_batch = self.client.post("/batches", json={"flower": "Peony", "received_date": "2026-06-01", "current_stage": "Bud", "quantity": 5}).json()
+        self.assertEqual(second.get("/batches").json(), [])
+        self.assertEqual(second.put(f"/batches/{first_batch['id']}", json={"flower": "Rose", "received_date": "2026-06-01", "initial_bloom_stage": "Bud", "quantity": 5}).status_code, 404)
+        self.assertEqual(second.get(f"/batches/{first_batch['id']}/observations").status_code, 404)
+        self.assertEqual(second.post(f"/batches/{first_batch['id']}/observations", json={"observed_on": "2026-06-02", "bloom_stage": "Open"}).status_code, 404)
+        self.assertEqual(second.post("/events", json={"name": "Other event", "event_date": "2026-06-08", "desired_stage": "Open", "stem_count": 1}).status_code, 201)
+        self.assertEqual(second.get(f"/batches/{first_batch['id']}/outcomes").status_code, 404)
+        second.close()
+
+    def test_private_endpoints_require_authentication_and_logout_revokes_session(self):
+        anonymous = TestClient(app)
+        self.assertEqual(anonymous.get("/batches").status_code, 401)
+        session = self.client.get("/api/auth/session")
+        self.assertEqual(session.status_code, 200)
+        self.assertEqual(self.client.post("/api/auth/logout").status_code, 200)
+        self.assertEqual(self.client.get("/batches").status_code, 401)
+        anonymous.close()
+
+    def test_invalid_login_and_session_expiry(self):
+        invalid = self.client.post("/api/auth/login", json={"email": "owner@example.test", "password": "wrong password long"})
+        self.assertEqual(invalid.status_code, 401)
+        valid = self.client.post("/api/auth/login", json={"email": "owner@example.test", "password": "correct horse battery staple"})
+        self.assertEqual(valid.status_code, 200)
+        self.client.headers.update({"X-CSRF-Token": valid.json()["csrf_token"]})
+        token = self.client.cookies.get("bloomclock_session")
+        with database.connect() as db:
+            db.execute("UPDATE sessions SET expires_at='2000-01-01T00:00:00+00:00' WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
+        self.assertEqual(self.client.get("/api/auth/session").status_code, 401)
+
+    def test_auth_rejects_untrusted_origins(self):
+        response = self.client.post("/api/auth/register", headers={"Origin": "https://attacker.invalid"}, json={
+            "email": "attacker@example.test", "password": "correct horse battery staple",
+        })
+        self.assertEqual(response.status_code, 403)
+
+    def test_event_and_outcome_relationships_cannot_cross_users(self):
+        batch = self.client.post("/batches", json={"flower": "Peony", "received_date": "2026-06-01", "current_stage": "Bud", "quantity": 5}).json()
+        event = self.client.post("/events", json={"name": "Private event", "event_date": "2026-06-08", "desired_stage": "Open", "stem_count": 1}).json()
+        second = TestClient(app)
+        auth = second.post("/api/auth/register", json={"email": "third@example.test", "password": "correct horse battery staple"})
+        second.headers.update({"X-CSRF-Token": auth.json()["csrf_token"], "Origin": "http://127.0.0.1:5173"})
+        self.assertEqual(second.get("/events").json(), [])
+        self.assertEqual(second.get(f"/events/{event['id']}/recommendations").status_code, 404)
+        other_event = second.post("/events", json={"name": "Other event", "event_date": "2026-06-08", "desired_stage": "Open", "stem_count": 1}).json()
+        response = second.post(f"/events/{other_event['id']}/outcomes", json={"batch_id": batch["id"], "recorded_on": "2026-06-08", "actual_stage": "Open", "stems_used": 1})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(second.post(f"/events/{event['id']}/outcomes", json={"recorded_on": "2026-06-08", "actual_stage": "Open", "stems_used": 0}).status_code, 404)
+        second.close()
 
     def test_plan_endpoint_labels_heuristic_and_its_limitations(self):
         response = self.client.post("/api/plans", json={
@@ -168,45 +231,37 @@ class BloomClockApiTests(unittest.TestCase):
         self.assertEqual(row["latest_observed_stage"], "Event-ready")
         self.assertEqual(row["current_stage"], "Event-ready")
 
-    def test_memory_endpoints_return_sdk_content_and_mark_synthetic_records(self):
+    def test_shared_hindsight_memory_is_disabled_for_tenant_safety(self):
         batch = self.client.post("/batches", json={
             "flower": "Peony", "received_date": "2026-06-01", "current_stage": "Tight bud",
             "quantity": 40, "is_synthetic": True,
         }).json()
-        memory_text = f"ILLUSTRATIVE SYNTHETIC EXPERIENCE. Batch ID: {batch['id']}."
-        with patch.object(hindsight_service, "recall", return_value=[{
-            "text": memory_text, "type": "experience", "batch_ids": [str(batch["id"])],
-        }]) as recall:
+        with patch.object(hindsight_service, "recall") as recall:
             response = self.client.get("/memory/recall", params={"flower_name": "Peony"})
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["memories"][0]["is_synthetic"])
-        recall.assert_called_once()
+        self.assertEqual(response.status_code, 503)
+        recall.assert_not_called()
 
-        with patch.object(hindsight_service, "reflect", return_value={
-            "text": "Observed outcome only.", "based_on": ["memory-1"], "batch_ids": [str(batch["id"])],
-        }) as reflect:
+        with patch.object(hindsight_service, "reflect") as reflect:
             response = self.client.post("/memory/reflect", json={"query": "What happened to Peony?"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["text"], "Observed outcome only.")
-        self.assertEqual(response.json()["memory_status"], "connected")
-        self.assertIn("State the limits", reflect.call_args.kwargs["query"])
+        self.assertEqual(response.status_code, 503)
+        reflect.assert_not_called()
 
     def test_memory_disabled_reports_errors_without_fabricating_memories(self):
         with patch.object(hindsight_service, "status", return_value={
             "status": "missing_api_key", "configured": False, "message": "Set HINDSIGHT_API_KEY.",
         }):
             status = self.client.get("/memory/status")
-        self.assertEqual(status.json()["status"], "missing_api_key")
+        self.assertEqual(status.json()["status"], "disabled_for_multi_user_isolation")
 
         with patch.object(hindsight_service, "recall", side_effect=HindsightOperationError("missing_api_key")):
             response = self.client.get("/memory/recall", params={"flower_name": "Peony"})
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["detail"]["memory_status"], "missing_api_key")
+        self.assertIn("disabled", response.json()["detail"])
 
         with patch.object(hindsight_service, "reflect", side_effect=HindsightOperationError("missing_api_key")):
             response = self.client.post("/memory/reflect", json={"query": "Summarize Peony history"})
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["detail"]["memory_status"], "missing_api_key")
+        self.assertIn("disabled", response.json()["detail"])
 
     def test_recommendation_evidence_marks_synthetic_sources(self):
         batch = self.client.post("/batches", json={
@@ -223,7 +278,7 @@ class BloomClockApiTests(unittest.TestCase):
                 "batch_id": batch["id"], "recorded_on": "2026-06-08", "actual_stage": "Event-ready",
                 "stems_used": 20, "notes": "Synthetic example only.",
             })
-        self.assertTrue(outcome.json()["stored_in_hindsight"])
+        self.assertFalse(outcome.json()["stored_in_hindsight"])
         memory = {
             "text": f"ILLUSTRATIVE SYNTHETIC EXPERIENCE. Batch ID: {batch['id']}.",
             "type": "experience", "batch_ids": [str(batch["id"])],
@@ -231,10 +286,8 @@ class BloomClockApiTests(unittest.TestCase):
         with patch.object(hindsight_service, "recall", return_value=[memory]):
             response = self.client.get(f"/events/{event['id']}/recommendations")
         self.assertEqual(response.status_code, 200)
-        evidence = response.json()["historical_evidence"]
-        self.assertTrue(next(item for item in evidence if item["source"] == "Hindsight")["is_synthetic"])
-        sqlite_evidence = next(item for item in evidence if item["source"].startswith("SQLite"))
-        self.assertTrue(sqlite_evidence["is_synthetic"])
+        self.assertEqual(response.json()["historical_evidence"], [])
+        self.assertEqual(response.json()["memory_status"], "disabled_for_multi_user_isolation")
 
     def test_create_and_list_event(self):
         response = self.client.post("/events", json={
@@ -306,13 +359,14 @@ class BloomClockApiTests(unittest.TestCase):
                 "observed_on": "2026-06-02", "bloom_stage": "Showing colour", "notes": "Opening evenly",
             })
             self.assertEqual(observation.status_code, 201)
-            self.assertTrue(observation.json()["memory_saved"])
+            self.assertFalse(observation.json()["memory_saved"])
 
             event = self.client.post("/events", json={
                 "event_name": "June bloom-stage scenario", "event_date": "2026-06-08", "flower_name": "Peony",
                 "desired_bloom_stage": "Event-ready", "required_quantity": 24,
             })
             self.assertEqual(event.status_code, 201)
+            self.assertEqual(event.json()["memory_status"], "disabled_for_multi_user_isolation")
             event_id = event.json()["id"]
             initial_matches = self.client.get(f"/events/{event_id}/recommendations")
             self.assertEqual(initial_matches.status_code, 200)
@@ -324,7 +378,7 @@ class BloomClockApiTests(unittest.TestCase):
             })
             self.assertEqual(outcome.status_code, 201)
             self.assertTrue(outcome.json()["stored_in_sqlite"])
-            self.assertTrue(outcome.json()["stored_in_hindsight"])
+            self.assertFalse(outcome.json()["stored_in_hindsight"])
 
             second = self.client.post("/batches", json={
                 "flower_name": "Peony", "cultivar": "Sarah Bernhardt", "arrival_date": "2026-06-07",
@@ -334,9 +388,9 @@ class BloomClockApiTests(unittest.TestCase):
             later_matches = self.client.get(f"/events/{event_id}/recommendations")
             self.assertEqual(later_matches.status_code, 200)
             payload = later_matches.json()
-            self.assertEqual(payload["memory_status"], "connected")
+            self.assertEqual(payload["memory_status"], "disabled_for_multi_user_isolation")
             next_batch = next(row for row in payload["recommendations"] if row["batch_id"] == second.json()["id"])
-            self.assertIn(batch_id, next_batch["historical_supporting_batch_ids"])
+            self.assertEqual(next_batch["historical_supporting_batch_ids"], [])
 
             activity = self.client.get("/api/memory/activity")
             self.assertEqual(activity.status_code, 200)

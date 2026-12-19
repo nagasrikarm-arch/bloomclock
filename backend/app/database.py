@@ -11,6 +11,23 @@ def initialize_database() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as db:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            csrf_token TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS auth_rate_limits (
+            ip_hash TEXT PRIMARY KEY,
+            window_started TEXT NOT NULL,
+            attempts INTEGER NOT NULL
+        );
         PRAGMA foreign_keys = ON;
         CREATE TABLE IF NOT EXISTS batches (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,13 +71,17 @@ def initialize_database() -> None:
         _ensure_column(db, "batches", "is_synthetic", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(db, "batches", "is_historical", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(db, "batches", "seed_key", "TEXT")
+        _ensure_column(db, "batches", "owner_id", "INTEGER REFERENCES users(id)")
         _ensure_column(db, "observations", "seed_key", "TEXT")
         _ensure_column(db, "observations", "is_synthetic", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "observations", "owner_id", "INTEGER REFERENCES users(id)")
         _ensure_column(db, "events", "flower_name", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "events", "seed_key", "TEXT")
         _ensure_column(db, "events", "is_synthetic", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "events", "owner_id", "INTEGER REFERENCES users(id)")
         _ensure_column(db, "outcomes", "seed_key", "TEXT")
         _ensure_column(db, "outcomes", "is_synthetic", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "outcomes", "owner_id", "INTEGER REFERENCES users(id)")
         db.execute("UPDATE batches SET initial_bloom_stage=current_stage WHERE initial_bloom_stage=''")
         db.executescript("""
         CREATE UNIQUE INDEX IF NOT EXISTS idx_batches_seed_key ON batches(seed_key);
@@ -71,6 +92,10 @@ def initialize_database() -> None:
             seed_key TEXT PRIMARY KEY,
             retained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE INDEX IF NOT EXISTS idx_batches_owner_received ON batches(owner_id, received_date);
+        CREATE INDEX IF NOT EXISTS idx_events_owner_date ON events(owner_id, event_date);
+        CREATE INDEX IF NOT EXISTS idx_observations_owner_batch ON observations(owner_id, batch_id);
+        CREATE INDEX IF NOT EXISTS idx_outcomes_owner_event ON outcomes(owner_id, event_id);
         """)
 
 

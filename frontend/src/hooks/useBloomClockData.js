@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchBatches, fetchEvents, fetchMemoryActivity, fetchMemoryStatus } from '../services/bloomclockApi.js'
 
-export function useBloomClockData() {
+export function useBloomClockData(enabled = true) {
   const [batches, setBatches] = useState([])
   const [events, setEvents] = useState([])
   const [memoryStatus, setMemoryStatus] = useState(null)
@@ -39,8 +39,19 @@ export function useBloomClockData() {
   }, [])
 
   useEffect(() => {
-    reload()
-  }, [reload])
+    if (enabled) {
+      reload()
+    } else {
+      setBatches([])
+      setEvents([])
+      setMemoryStatus(null)
+      setMemoryActivity([])
+      setMemoryActivityError('')
+      setRecommendations({})
+      setError('')
+      setLoading(false)
+    }
+  }, [enabled, reload])
 
   return {
     batches,

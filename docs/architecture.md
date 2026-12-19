@@ -1,6 +1,6 @@
 # Architecture
 
-BloomClock is a single-workspace React/Vite client backed by a FastAPI service. SQLite stores the structured operational records. Hindsight Cloud is an optional narrative-memory service; it is not the source of truth for IDs, dates, stages, or quantities.
+BloomClock is a React/Vite client backed by FastAPI. Registration and server-managed sessions identify each user, and SQLite stores user-owned structured operational records. Hindsight Cloud is not enabled for account data because the configured adapter uses a shared bank without verified tenant isolation.
 
 ## Components and data flow
 
@@ -11,16 +11,15 @@ flowchart LR
   FastAPI --> SQLite[(SQLite)]
   FastAPI --> Matcher[batch_matcher.py]
   Matcher --> FastAPI
-  FastAPI -->|retain, recall, reflect| Hindsight[Hindsight Cloud]
-  Hindsight -->|real recalled narratives and IDs| FastAPI
+  FastAPI -. disabled pending tenant isolation .-> Hindsight[Hindsight Cloud]
   FastAPI -->|records, compatibility score, evidence limits| React
 ```
 
-1. The React client calls the central API helper in `frontend/src/services/api.js`. During development Vite proxies `/api` to `VITE_BACKEND_ORIGIN`.
+1. The React client calls the central API helper in `frontend/src/services/api.js`. Vite proxies `/api` in development; Vercel rewrites `/api/*` through the same-origin frontend host to Render.
 2. FastAPI validates request payloads with Pydantic models and reads/writes SQLite through `backend/app/database.py`.
-3. Observation and outcome narratives are retained when meaningful/recorded. Hindsight failures are reported as memory failures; they do not undo local workflow records.
-4. For candidate comparisons, the API recalls actual Hindsight results, extracts batch IDs from returned text, and selects SQLite outcome rows linked to those IDs.
-5. The matcher filters batch records and ranks current-stage fit. It uses a historical component only when a candidate has at least two distinct comparable outcomes. Missing history does not produce fabricated evidence.
+3. Observations and outcomes belong to the authenticated user and remain in SQLite.
+4. Candidate comparisons query only that user's batches and outcomes. Hindsight is disabled on public routes pending a verified isolation design.
+5. The matcher filters the current user's batch records and ranks current-stage fit. Historical memory evidence is unavailable while Hindsight remains disabled.
 
 ## SQLite entities
 
@@ -82,18 +81,22 @@ The application mounts the workflow and memory routers both at `/api` and at unp
 | `GET /api/events` | List target scenarios (legacy route name retained) |
 | `POST /api/events` | Configure a target scenario and attempt an initial memory recall |
 | `GET /api/events/{id}/recommendations` | Recall evidence and rank eligible batches |
-| `POST /api/events/{id}/outcomes` | Record a scenario outcome and attempt Hindsight retention |
-| `GET /api/memory/status` | Probe configured Hindsight access |
+| `POST /api/events/{id}/outcomes` | Record a user-owned scenario outcome |
+| `GET /api/memory/status` | Report that Hindsight is disabled pending tenant isolation |
 | `GET /api/memory/activity` | List recent local observation/outcome activity |
 | `GET /api/memory/recall` | Semantic recall by batch variety and optional context |
-| `POST /api/memory/reflect` | Ask Hindsight to summarize context and evidence limits |
+| `POST /api/memory/reflect` | Returns 503 while Hindsight is disabled |
 | `POST /api/plans` | Return a standalone unvalidated conditioning-day heuristic |
+
+## Authentication and ownership
+
+Passwords use scrypt. Random opaque session tokens are stored as SHA-256 hashes, expire after seven days, and are delivered in HttpOnly cookies. State-changing endpoints require a matching CSRF token and allowlisted Origin. User IDs are obtained from the server-side session, never request payloads. Additive schema migration leaves pre-authentication rows unowned and inaccessible rather than assigning them to an arbitrary first account.
 
 ## Hindsight behavior
 
-`backend/app/services/hindsight_service.py` creates a reusable SDK client from `HINDSIGHT_BASE_URL`, `HINDSIGHT_API_KEY`, and `HINDSIGHT_BANK_ID`. Startup does not create a bank. `GET /memory/status` performs a low-budget recall probe. Recall returns actual Hindsight text and batch IDs parsed from that text. Reflect returns Hindsight's text and its `based_on` references when supplied by the SDK.
+`backend/app/services/hindsight_service.py` contains the reusable SDK adapter, but the account-facing routes do not call it. Status reports `disabled_for_multi_user_isolation`; recall and reflect return 503. This avoids accidental disclosure through a shared bank. Re-enable only after verified Hindsight tenant isolation and dedicated isolation tests.
 
-When the service is unavailable, status and memory endpoints return a user-facing error/status. Observation/outcome API responses distinguish local persistence from confirmed Hindsight retention. Recommendations continue with stage fit and state insufficient evidence. Local SQLite history is not silently substituted for retrieved Hindsight evidence.
+Observation/outcome API responses distinguish local persistence from disabled memory retention. Recommendations use only local records owned by the current user.
 
 Synthetic memory text and linked SQLite rows carry a synthetic flag so the UI can label them as demo evidence.
 
@@ -104,20 +107,19 @@ Synthetic memory text and linked SQLite rows carry a synthetic flag so the UI ca
 - Requires a variety, desired stage, target date, and positive quantity.
 - Excludes historical-only batches, mismatched varieties, invalid/incomplete batches, unavailable quantities, and quantities below target demand.
 - Maps recognized stage labels to ordinal values and calculates stage closeness. The target date is not used to infer days to bloom.
-- Links only SQLite outcomes whose batch IDs were present in an actual Hindsight recall result.
-- Compares each candidate with same-flower outcomes using outcome stage, historical starting stage, cultivar, and handling text. The within-history weights are 45%, 30%, 15%, and 10%, with missing comparisons omitted and weights normalized.
-- Requires two distinct comparable outcome batch IDs per candidate before the history component affects the result. The combined score weights stage and history equally (50% each).
+- Public account recommendations use current-stage fit only while shared Hindsight memory is disabled.
 - Returns score factors, linked IDs, evidence limitations, excluded batches, and a required human approval flag.
 
 The result is an explainable compatibility index, not a probability, biological forecast, or accuracy claim. The standalone `/api/plans` route uses fixed day heuristics and is explicitly labelled unvalidated.
 
 ## Configuration and local operation
 
-See the root [README](../README.md) for setup and run commands. CORS defaults to Vite's localhost origins and can be configured with `FRONTEND_ORIGINS` and `FRONTEND_ORIGIN`. `BLOOMCLOCK_DB_PATH` changes the SQLite file path. Hindsight credentials belong only in the backend environment.
+See the root [README](../README.md) for setup and run commands. CORS and authentication Origin checks use `FRONTEND_ORIGINS`; `BLOOMCLOCK_DB_PATH` changes the SQLite path. Do not configure Hindsight credentials for public user data.
 
 ## Explicit limitations
 
-- No authentication, user accounts, or tenant separation.
+- Email verification and account recovery are not configured.
+- Hindsight per-user isolation remains unimplemented, so public memory operations are disabled.
 - No scientifically validated opening-time model.
-- A working Hindsight key and bank access are needed for live retain/recall/reflect operations.
+- Hindsight retain/recall/reflect require verified per-user isolation before being re-enabled.
 - Synthetic example data is fictional and must remain visibly labelled.

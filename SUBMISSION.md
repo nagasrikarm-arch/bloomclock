@@ -6,8 +6,9 @@ BloomClock — Experiential Intelligence for Predictive Bloom Dynamics — is an
 
 - SQLite-backed batch, observation, event, and outcome endpoints.
 - React pages for batch data, target scenario analysis, predictive bloom intelligence, and Experiential Memory.
-- Transparent inventory filtering and compatibility ranking. Historical scoring uses only distinct outcomes linked from actual Hindsight recall results and requires two supporting outcome batch IDs per candidate.
-- Hindsight status, retain, recall, and reflect integrations. Cloud access is optional; failures are surfaced and local records remain in SQLite.
+- Transparent inventory filtering and compatibility ranking scoped to the signed-in user's data.
+- Registration, login, expiring HttpOnly sessions, CSRF checks, and server-enforced record ownership.
+- Hindsight service code remains available, while public user-facing memory operations are disabled until tenant isolation is verified.
 - Clearly labelled synthetic sample dataset, seeding utility, and visible synthetic labels.
 - Python unit/API tests and frontend production build.
 
@@ -17,7 +18,7 @@ Use the PowerShell installation and run steps in [README.md](README.md). The bac
 
 ## Limitations
 
-The compatibility ranking is not a probability or time-to-stage forecast. The separate `/api/plans` endpoint uses a fixed, unvalidated conditioning-day heuristic. The examples are fictional, and no scientific accuracy claim is made. The project does not implement authentication or multi-tenant data separation. Live Hindsight behavior requires a working key and access to an existing bank.
+The compatibility ranking is not a probability or time-to-stage forecast. The separate `/api/plans` endpoint uses a fixed, unvalidated conditioning-day heuristic. The examples are fictional, and no scientific accuracy claim is made. Email verification/recovery are not available; SQLite is single-instance; public Hindsight operations remain disabled pending verified isolation.
 
 ## Team and roles
 

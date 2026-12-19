@@ -1,5 +1,7 @@
 const configuredBase = import.meta.env.VITE_API_BASE_URL?.trim()
 export const API_BASE_URL = (configuredBase || '/api').replace(/\/+$/, '')
+let csrfToken = ''
+export const setCsrfToken = (value) => { csrfToken = value || '' }
 
 function messageFromDetail(detail) {
   if (typeof detail === 'string') return detail
@@ -19,8 +21,10 @@ export async function api(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
       ...options,
+      credentials: 'include',
       headers: {
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(csrfToken && options.method && options.method !== 'GET' ? { 'X-CSRF-Token': csrfToken } : {}),
         ...options.headers,
       },
     })
@@ -34,6 +38,9 @@ export async function api(path, options = {}) {
     try { data = JSON.parse(raw) } catch { data = { detail: raw } }
   }
   if (!response.ok) {
+    if (response.status === 401 && !/^\/auth\/(session|login|register)$/.test(normalizedPath)) {
+      window.dispatchEvent(new Event('bloomclock:unauthorized'))
+    }
     if ([502, 504].includes(response.status) || /^\s*</.test(raw)) {
       throw new Error(`Could not reach FastAPI through the configured API URL (HTTP ${response.status}). Check that the backend is running and the API URL is correct.`)
     }

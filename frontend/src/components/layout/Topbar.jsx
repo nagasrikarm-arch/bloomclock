@@ -9,7 +9,7 @@ const PAGE_LABELS = {
   'Memory Centre': 'Experiential Memory',
 }
 
-export function Topbar({ page, onOpenMobile }) {
+export function Topbar({ page, onOpenMobile, user, onLogout }) {
   const today = getLocalToday()
   return (
     <header className="topbar">
@@ -24,7 +24,8 @@ export function Topbar({ page, onOpenMobile }) {
           <CalendarDays size={15} />
           {dateLabel(today, { weekday: 'short', month: 'short', day: 'numeric' })}
         </span>
-        <span className="top-avatar">B</span>
+        {user && <button className="account-logout" onClick={onLogout} title={user.email}>Log out</button>}
+        <span className="top-avatar">{user?.email?.[0]?.toUpperCase() || 'B'}</span>
       </div>
     </header>
   )

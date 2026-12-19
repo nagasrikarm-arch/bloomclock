@@ -8,6 +8,7 @@ load_dotenv()
 from app.routes.plans import router as plans_router
 from app.routes.memory import router as memory_router
 from app.routes.workflow import router as workflow_router
+from app.auth import router as auth_router
 from app.database import initialize_database
 from app.services.hindsight_service import hindsight_service
 
@@ -19,7 +20,8 @@ frontend_origins = {
 }
 if os.getenv("FRONTEND_ORIGIN", "").strip():
     frontend_origins.add(os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/"))
-app.add_middleware(CORSMiddleware, allow_origins=sorted(frontend_origins), allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=sorted(frontend_origins), allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
+app.include_router(auth_router, prefix="/api")
 app.include_router(plans_router, prefix="/api")
 app.include_router(workflow_router, prefix="/api")
 app.include_router(memory_router, prefix="/api")
@@ -27,6 +29,19 @@ app.include_router(memory_router, prefix="/api")
 # consumed by the existing Vite frontend.
 app.include_router(workflow_router)
 app.include_router(memory_router)
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 @app.on_event("startup")
 def startup():

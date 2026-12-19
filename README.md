@@ -2,17 +2,17 @@
 
 **BloomClock — Experiential Intelligence for Predictive Bloom Dynamics** is an AI-powered experience-memory and decision-support platform. It organizes batch-level observations and outcomes, retrieves relevant historical narratives, and ranks batch-stage compatibility against a target date. Its botanical visual identity reflects the subject matter; the product is a premium analytical software platform.
 
-## The problem
+## Workspaces
 
-Batch observations, environmental notes, and outcomes are useful only when their evidence and limitations remain traceable. BloomClock combines structured SQLite records with Hindsight narrative retrieval to support explainable batch comparisons without overstating predictive accuracy.
+BloomClock stores each registered user's batches, observations, event scenarios, and outcomes in an isolated SQLite workspace. Explainable comparisons use structured records and clearly state evidence limits.
 
 ## How it works
 
 1. Create a batch record with its arrival date, quantity, initial maturity, source, and environmental or handling parameters.
 2. Record dated observations to build a batch lifecycle timeline.
 3. Configure a target scenario with a variety, date, required stage, and quantity.
-4. Evaluate candidate batches. FastAPI ranks current-stage compatibility; historical similarity contributes only when at least two distinct, Hindsight-recalled outcomes link to structured SQLite records.
-5. Record the observed outcome. SQLite stores the structured result, and BloomClock asks Hindsight to retain a narrative for later retrieval.
+4. Evaluate candidate batches using only the signed-in user's inventory and recorded outcomes.
+5. Record the observed outcome in the user's SQLite workspace.
 
 Scores are compatibility points for sorting options. They are not probabilities, opening-time forecasts, or scientifically validated predictions. With no qualifying history, batches can still be ranked by stage fit and the interface reports insufficient historical evidence.
 
@@ -21,9 +21,9 @@ Scores are compatibility points for sorting options. They are not probabilities,
 - Batch data repository with search, current stage, quantity, source, and handling details.
 - Dated bloom observations and a per-batch observation and outcome history.
 - Target scenario configuration with variety, target date, required stage, and quantity.
-- Explainable recommendation factors, excluded-batch reasons, recalled evidence, and limitations.
+- Explainable recommendation factors, excluded-batch reasons, and evidence limitations.
 - Outcome recording that reduces the selected batch's available quantity.
-- Hindsight status, semantic recall, and reflection endpoints, with explicit unavailable/error states.
+- Hindsight integration retained in the backend but disabled for public accounts until per-user memory isolation is implemented.
 - Synthetic demo data that is marked in SQLite and in the interface.
 - Standalone `/api/plans` endpoint for an explicitly unvalidated conditioning-day heuristic.
 
@@ -46,8 +46,7 @@ flowchart LR
   API --> DB[(SQLite\n_batches, observations, events, outcomes)]
   API --> Matcher[Batch compatibility matcher]
   Matcher -->|stage fit + linked outcomes| API
-  API -->|retain / recall / reflect| H[Hindsight Cloud]
-  H -->|recalled batch IDs| API
+  API -. disabled pending tenant isolation .-> H[Hindsight Cloud]
   API -->|records, scores, evidence, limitations| UI
 ```
 
@@ -55,9 +54,9 @@ See [docs/architecture.md](docs/architecture.md) for the record relationships, e
 
 ## Hindsight integration
 
-Hindsight stores and retrieves narrative batch experience; SQLite remains the source of structured dates, stages, IDs, observations, and quantities. Meaningful observations and recorded outcomes are sent to the configured existing Hindsight bank. The Experiential Memory page calls the real backend recall and reflect endpoints. Recommendation code uses actual recalled batch IDs to select matching SQLite outcome rows; unlinked outcomes do not contribute historical scores.
+The Hindsight SDK adapter remains in the repository, but the public API disables shared-bank retain, recall, and reflect operations. A single shared Hindsight bank cannot provide the per-user isolation required for public accounts. SQLite is the source of truth; recommendations currently use only the authenticated user's structured records.
 
-The application does not create a Hindsight bank. Configure an API key with access to an existing bank. Without a working Hindsight connection, local batch, target-scenario, observation, and outcome records remain usable. Memory actions report their status, and recommendations fall back to stage fit with insufficient-history messaging; BloomClock does not substitute fabricated memories.
+Do not configure a Hindsight key in the public deployment until a verified per-user bank or metadata-filter isolation strategy is implemented. Memory routes report `disabled_for_multi_user_isolation`; no user's private experience is sent to the shared bank.
 
 ## Database design
 
@@ -79,8 +78,8 @@ Implemented in [`backend/app/algorithms/batch_matcher.py`](backend/app/algorithm
 
 1. Reject incomplete target inputs and exclude batches with missing fields, a mismatched variety, no remaining stems, insufficient quantity, or a historical-only record.
 2. Calculate current-stage fit from an ordinal stage map.
-3. Resolve IDs found in actual Hindsight recall text to SQLite outcomes. Compare a candidate with distinct, same-flower outcome batches using outcome stage (45% of the history component), starting stage (30%), cultivar (15%), and handling-text overlap (10%). Missing optional comparisons are omitted and remaining weights are normalized.
-4. Use a 50/50 combination of stage fit and historical similarity only when the candidate has at least two distinct comparable outcomes. Otherwise, sort by stage fit and state the evidence limitation.
+3. Public recommendations currently rank by current-stage fit; Hindsight-linked historical similarity is disabled until private memory isolation is verified.
+4. Results state evidence limitations and do not claim biological forecasts.
 5. Return compatibility factors, linked supporting batch IDs, exclusions, and a human-approval requirement.
 
 The target date is retained as structured scenario data and included in the memory query; the matcher does not estimate opening duration from it. These rules have no scientific validation or accuracy claim.
@@ -96,19 +95,16 @@ npm --prefix frontend ci
 if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 ```
 
-Edit `backend/.env` only if using Hindsight. Set the key in the backend environment; do not put it in a Vite variable or commit it. The root [`.env.example`](.env.example) lists all supported settings without credentials. Frontend-specific proxy settings are in [`frontend/.env.example`](frontend/.env.example).
+The root [`.env.example`](.env.example) lists supported local settings without credentials. Never read, commit, or expose actual secret values. Public deployment currently needs no Hindsight credentials.
 
 ### Environment variables
 
 | Variable | Used by | Default / purpose |
 | --- | --- | --- |
-| `HINDSIGHT_API_KEY` | Backend | Empty; API key for the configured Hindsight organization |
-| `HINDSIGHT_BASE_URL` | Backend | `https://api.hindsight.ai` |
-| `HINDSIGHT_BANK_ID` | Backend | `bloomclock`; ID of an existing bank |
 | `BLOOMCLOCK_DB_PATH` | Backend | `backend/bloomclock.db`; optional SQLite file path |
 | `FRONTEND_ORIGINS` | Backend | `http://localhost:5173,http://127.0.0.1:5173`; comma-separated CORS origins |
 | `FRONTEND_ORIGIN` | Backend | Optional additional CORS origin |
-| `VITE_API_BASE_URL` | Frontend | `/api`; set an absolute API URL to bypass the Vite proxy |
+| `VITE_API_BASE_URL` | Frontend | `/api`; retain same-origin routing through the Vercel rewrite |
 | `VITE_BACKEND_ORIGIN` | Vite dev server | `http://localhost:8000`; proxy target for `/api` and `/health` |
 
 ## Run the backend and frontend
@@ -143,9 +139,9 @@ The root [`render.yaml`](render.yaml) defines the FastAPI web service, its start
 | Persistent disk mount | `/var/data` (1 GB; paid Render plan required) |
 | `BLOOMCLOCK_DB_PATH` | `/var/data/bloomclock.db` |
 
-Set `FRONTEND_ORIGINS` to the exact Vercel production origin(s), comma-separated and without trailing slashes. Set `HINDSIGHT_API_KEY` to a newly rotated backend-only key and `HINDSIGHT_BANK_ID` to the existing bank you intend to use. Do not reuse the previously exposed key. `HINDSIGHT_BASE_URL` defaults to `https://api.hindsight.ai`. Never define the Hindsight key as a Vercel or `VITE_` variable.
+Set `FRONTEND_ORIGINS` to the exact Vercel production origin(s), comma-separated and without trailing slashes. `COOKIE_SECURE=true` is set by the Blueprint. The configured origin is checked for authentication and CSRF protection. Do not configure Hindsight credentials for public accounts: its shared-bank integration is disabled at the API until per-user memory isolation is implemented and verified. Any previously exposed Hindsight key must be rotated and must not be reused.
 
-The persistent disk keeps SQLite records through service restarts and redeploys. This single-instance SQLite setup is not suitable for horizontal scaling or concurrent multi-instance deployment; arrange backups for the mounted database. SQLite commits operational records independently of Hindsight retention, so a failed memory write leaves the SQLite record intact but is not automatically retried.
+The persistent disk keeps SQLite records through service restarts and redeploys. This single-instance SQLite setup is not suitable for horizontal scaling; arrange backups and migrate to PostgreSQL before scaling. Additive migrations preserve prior records, which remain unassigned and invisible to accounts until an explicit reviewed ownership-assignment process exists.
 
 ### Vercel frontend
 
@@ -153,15 +149,15 @@ Create a Vercel project from this repository with **Root Directory** `frontend`,
 
 | Variable | Value |
 | --- | --- |
-| `VITE_API_BASE_URL` | `https://<your-render-service>.onrender.com/api` |
+| `VITE_API_BASE_URL` | `/api` (default; keep same-origin requests through the Vercel rewrite) |
 
-Replace the example host with the Render service's actual public URL. Add the exact Vercel production origin (and any custom production domain) to the Render `FRONTEND_ORIGINS` value. Vite's `/api` proxy is for local development only; production requests use `VITE_API_BASE_URL`.
+The checked-in `frontend/vercel.json` forwards `/api/*` to `https://bloomclock-api.onrender.com/api/*`. Keep the Render service name/hostname aligned with this rewrite; if the Render hostname changes, update the rewrite and redeploy Vercel. Add the exact Vercel production origin (and any custom production domain) to Render's `FRONTEND_ORIGINS`. This same-origin route keeps the secure HttpOnly session cookie first-party.
 
-Before making the services public, configure the rotated Hindsight key and existing bank, verify `/health`, and address the application's current lack of authentication and per-studio authorization. CORS is not access control; the current API must not be treated as private or multi-tenant.
+BloomClock now requires registration/login for all workflow and planning APIs. Passwords use scrypt hashes; opaque sessions are stored hashed, expire after seven days, and use HttpOnly cookies plus CSRF checks. Registration is open and email verification/password recovery are not implemented because no mail provider is configured. Users should use a unique password and contact an operator for account recovery. Existing SQLite records with no owner remain preserved but are not exposed to new accounts. The Hindsight endpoints report a safe disabled state until memory is separated per user.
 
 ## Demo workflow
 
-Create a batch record → add an observation → configure a target scenario → compare candidate batches → record the observed outcome → return later and rerun the comparison. With a reachable Hindsight bank, retained narratives can be recalled and reflected on in Experiential Memory. Without it, the interface shows the unavailable state and keeps the local structured workflow available.
+Register or log in → create a batch record → add an observation → configure a target scenario → compare candidate batches → record the observed outcome. Experiential Memory is safely disabled for multi-user accounts pending tenant isolation.
 
 For a presenter-friendly walkthrough, see [docs/demo-script.md](docs/demo-script.md).
 
@@ -179,8 +175,9 @@ The seeder writes SQLite first and then attempts Hindsight retention. If Hindsig
 
 ## Known limitations
 
-- No account system, authentication, authorization, or multi-user separation is implemented.
-- Hindsight requires network access, a valid key, and access to the configured existing bank.
+- Email verification and password recovery are not implemented; no mail provider is configured.
+- Hindsight operations are disabled for user data until per-user isolation is verified.
+- SQLite is a single-instance deployment choice and is not appropriate for horizontal scaling.
 - The ranking is deterministic and evidence-limited; it does not predict opening time or guarantee event readiness.
 - The standalone conditioning-day endpoint uses fixed unvalidated heuristics and is not part of the main recommendation ranking.
 - The interface has no screenshot assets checked into the repository yet.
@@ -193,7 +190,7 @@ No application screenshots are currently included. Add reviewed screenshots here
 ## Future improvements
 
 - Add verified horticultural datasets and a documented evaluation before considering predictive claims.
-- Add authentication and per-studio data isolation.
+- Implement and verify per-user Hindsight memory isolation.
 - Add automated browser tests for responsive layouts and the complete React workflow.
 - Improve accessibility review and support for richer event allocation workflows.
 

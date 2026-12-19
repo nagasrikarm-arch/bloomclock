@@ -1,10 +1,10 @@
 # BloomClock backend
 
-The FastAPI backend owns request validation, SQLite workflow records, batch matching, and optional Hindsight calls. See the root [README](../README.md) for full project architecture, configuration, installation, and limitations.
+The FastAPI backend owns request validation, authentication, SQLite workflow records, and batch matching. Public account routes disable Hindsight calls until per-user memory isolation is verified. See the root [README](../README.md) for project architecture and deployment configuration.
 
 ## Configure Hindsight (optional)
 
-BloomClock does not create Hindsight banks. Create or select an existing bank, then configure `HINDSIGHT_API_KEY`, `HINDSIGHT_BASE_URL`, and `HINDSIGHT_BANK_ID` in `backend/.env`. The key stays on the backend; do not expose it through Vite or commit it. With an empty key, local SQLite workflows remain usable and memory endpoints report the missing configuration.
+Do not configure Hindsight credentials in the public deployment. The low-level SDK adapter and opt-in seed tooling remain for isolated development only; account-facing Hindsight routes are disabled because this configuration does not prove tenant isolation.
 
 ## Run from `backend/` in PowerShell
 

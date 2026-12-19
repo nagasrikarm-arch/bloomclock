@@ -8,6 +8,8 @@ export function AppShell({
   mobileNav,
   setMobileNav,
   onNavigate,
+  user,
+  onLogout,
   children,
 }) {
   return (
@@ -24,7 +26,7 @@ export function AppShell({
         <button className="nav-scrim" onClick={() => setMobileNav(false)} aria-label="Close menu" />
       )}
       <main className="main-area">
-        <Topbar page={page} onOpenMobile={() => setMobileNav(true)} />
+        <Topbar page={page} onOpenMobile={() => setMobileNav(true)} user={user} onLogout={onLogout} />
         <div className="page-content page-transition" key={page}>
           {children}
         </div>

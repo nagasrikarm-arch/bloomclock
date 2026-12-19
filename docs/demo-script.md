@@ -2,9 +2,9 @@
 
 ## Preparation
 
-Start the API and Vite using the root README. For the local workflow, a fresh SQLite database is enough. To demonstrate live recall and reflection, configure a test Hindsight bank with a key that can access it. The app does not create the bank.
+Start the API and Vite using the root README, then register a demo account. Hindsight operations are disabled for account data until tenant isolation is verified.
 
-Optionally, in a disposable database with working Hindsight credentials, run `python seed_synthetic_data.py` from `backend/`. This inserts fictional records and attempts to retain synthetic-labelled memories. The UI should show SYNTHETIC tags. Do not present these records as observed research data.
+Use only a disposable local database for optional synthetic seed data. Do not configure shared Hindsight credentials for public accounts or present synthetic records as observed research data.
 
 ## Walkthrough (about 5 minutes)
 

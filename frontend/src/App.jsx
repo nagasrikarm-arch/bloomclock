@@ -1,130 +1,70 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Flower2, Leaf, CalendarDays, Boxes, Brain, Menu, Plus, RefreshCw, Search, Sprout, X, Check, ChevronRight, Clock3 } from 'lucide-react'
-import { api, apiPost } from './api.js'
-
-const stages = ['Tight bud', 'Showing colour', 'Half-open', 'Event-ready', 'Fully open']
-const localNow = new Date()
-const today = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, '0')}-${String(localNow.getDate()).padStart(2, '0')}`
-const dateLabel = (value, options = { month: 'short', day: 'numeric', year: 'numeric' }) => value ? new Date(`${value}T12:00:00`).toLocaleDateString(undefined, options) : '—'
+import { useState } from 'react'
+import { useBloomClockData } from './hooks/useBloomClockData.js'
+import { AppShell } from './components/layout/AppShell.jsx'
+import { DashboardPage } from './pages/dashboard/DashboardPage.jsx'
+import { InventoryPage } from './pages/inventory/InventoryPage.jsx'
+import { EventPlannerPage } from './pages/events/EventPlannerPage.jsx'
+import { RecommendationsPage } from './pages/recommendations/RecommendationsPage.jsx'
+import { MemoryCentrePage } from './pages/memory/MemoryCentrePage.jsx'
 
 function App() {
   const [page, setPage] = useState('Dashboard')
-  const [batches, setBatches] = useState([])
-  const [events, setEvents] = useState([])
-  const [memoryStatus, setMemoryStatus] = useState(null)
-  const [memoryActivity, setMemoryActivity] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [activeBatch, setActiveBatch] = useState(null)
-  const [recommendations, setRecommendations] = useState({})
   const [mobileNav, setMobileNav] = useState(false)
-  const reload = useCallback(async () => {
-    setLoading(true); setError('')
-    try {
-      const [batchRows, eventRows, memory, activity] = await Promise.all([api('/batches'), api('/events'), api('/memory/status'), api('/memory/activity')])
-      setBatches(batchRows); setEvents(eventRows); setMemoryStatus(memory); setMemoryActivity(activity)
-      setRecommendations({})
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }, [])
-  useEffect(() => { reload() }, [reload])
-  const navigate = (next, batch = null) => { setPage(next); setActiveBatch(batch); setMobileNav(false) }
-  const refreshPage = async () => { await reload() }
-  const shellProps = { batches, events, memoryStatus, memoryActivity, loading, error, onRefresh: refreshPage, onNavigate: navigate, activeBatch, recommendations, setRecommendations }
-  return <div className="app-shell">
-    <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
-      <div className="brand"><span className="brand-mark"><Flower2 size={20}/></span><span>bloom<span>clock</span></span><button className="mobile-close" onClick={() => setMobileNav(false)}><X size={19}/></button></div>
-      <div className="workspace-label">YOUR FLOWER STUDIO</div>
-      <nav>{[['Dashboard', Sprout], ['Batch Inventory', Boxes], ['Event Planner', CalendarDays], ['Recommendations', Leaf], ['Memory Centre', Brain]].map(([name, Icon]) => <button key={name} className={`nav-item ${page === name ? 'nav-active' : ''}`} onClick={() => navigate(name)}><Icon size={17}/>{name}{name === 'Batch Inventory' && batches.length > 0 && <span className="nav-count">{batches.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="season-card"><span className="season-icon"><Leaf size={16}/></span><div><strong>Grow with intention</strong><small>Every bloom has a story.</small></div></div><div className="profile"><span className="profile-avatar">B</span><div><strong>Bloom Studio</strong><small>Florist workspace</small></div><span className="online-dot"/></div></div>
-    </aside>
-    {mobileNav && <button className="nav-scrim" onClick={() => setMobileNav(false)} aria-label="Close menu"/>}
-    <main className="main-area"><header className="topbar"><button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Studio <ChevronRight size={14}/> <strong>{page}</strong></div><div className="topbar-right"><span className="today-label"><CalendarDays size={15}/>{dateLabel(today, { weekday: 'short', month: 'short', day: 'numeric' })}</span><span className="top-avatar">B</span></div></header>
-      <div className="page-content">{page === 'Dashboard' && <Dashboard {...shellProps}/ >}{page === 'Batch Inventory' && <Inventory {...shellProps}/ >}{page === 'Event Planner' && <EventPlanner {...shellProps}/ >}{page === 'Recommendations' && <RecommendationsPage {...shellProps}/ >}{page === 'Memory Centre' && <MemoryCentre {...shellProps}/ >}</div>
-    </main>
-  </div>
-}
+  const {
+    batches,
+    events,
+    memoryStatus,
+    memoryActivity,
+    memoryActivityError,
+    loading,
+    error,
+    recommendations,
+    setRecommendations,
+    reload,
+  } = useBloomClockData()
 
-function PageHeading({ eyebrow, title, description, action }) { return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div> }
-function LoadState({ loading, error, empty, onRetry }) { if (loading) return <div className="state-box"><span className="spinner"/>Loading your studio…</div>; if (error) return <div className="state-box error-state"><strong>We couldn’t load this view</strong><span>{error}</span><button className="button button-quiet" onClick={onRetry}><RefreshCw size={15}/> Try again</button></div>; if (empty) return <div className="state-box"><span className="empty-flower"><Flower2 size={25}/></span>{empty}</div>; return null }
-function Metric({ icon: Icon, label, value, note, tone = 'sage' }) { return <article className="metric-card"><div className={`metric-icon ${tone}`}><Icon size={18}/></div><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-note">{note}</div></article> }
-function Dashboard({ batches, events, memoryStatus, memoryActivity, loading, error, onRefresh, onNavigate }) {
-  const upcoming = events.filter(e => e.event_date >= today).sort((a,b)=>a.event_date.localeCompare(b.event_date))
-  const observe = batches.filter(b => !b.latest_observed_on || (Date.now() - new Date(`${b.latest_observed_on}T12:00:00`).getTime()) > 86400000)
-  const state = <LoadState loading={loading} error={error} onRetry={onRefresh}/>
-  return <><PageHeading eyebrow="YOUR STUDIO AT A GLANCE" title="A little more room to bloom." description="Keep your flowers, plans, and experience growing in one thoughtful place." action={<button className="button button-primary" onClick={()=>onNavigate('Batch Inventory')}><Plus size={16}/> Add a batch</button>}/>{state || <>
-    <div className="metric-grid"><Metric icon={Flower2} label="Flower batches" value={batches.length} note="In your active inventory"/><Metric icon={CalendarDays} label="Upcoming events" value={upcoming.length} note="Dates on your calendar" tone="blush"/><Metric icon={Clock3} label="Needs observation" value={observe.length} note="Keep an eye on these blooms" tone="sand"/></div>
-    <div className="dashboard-grid"><section className="panel timeline-panel"><PanelTitle eyebrow="COMING UP" title="Your event calendar" action={<button className="text-link" onClick={()=>onNavigate('Event Planner')}>All events <ArrowRight size={14}/></button>}/>{upcoming.length ? <div className="event-timeline">{upcoming.slice(0,5).map((event,index)=><div className="timeline-item" key={event.id}><div className="timeline-date"><strong>{dateLabel(event.event_date,{month:'short',day:'2-digit'}).split(' ')[1]?.replace(',','')}</strong><span>{dateLabel(event.event_date,{month:'short'}).toUpperCase()}</span></div><div className="timeline-rail"><span className={`timeline-dot ${index===0?'dot-current':''}`}/>{index<Math.min(upcoming.length,5)-1&&<i/>}</div><div className="timeline-copy"><strong>{event.name}{event.is_synthetic&&<DemoTag/>}</strong><span>{event.flower_name || 'Mixed flowers'} · {event.stem_count} stems · {event.desired_stage}</span></div><span className="days-away">{daysUntil(event.event_date)}</span></div>)}</div>:<EmptyInline title="No upcoming events yet" copy="Add an event to start planning around the flowers you have." action={<button className="text-link" onClick={()=>onNavigate('Event Planner')}>Plan an event <ArrowRight size={14}/></button>}/>}</section>
-    <section className="panel activity-panel"><PanelTitle eyebrow="A LIVING MEMORY" title="Recent memory activity" action={<button className="text-link" onClick={()=>onNavigate('Memory Centre')}>Memory centre <ArrowRight size={14}/></button>}/><div className="memory-connection"><span className={`connection-indicator ${memoryStatus?.status==='connected'?'connected':''}`}/><div><strong>Hindsight {memoryStatus?.status || 'status unknown'}</strong><span>{memoryStatus?.message || 'Connection status is not available.'}</span></div></div>{memoryActivity.length ? memoryActivity.slice(0,3).map((item,index)=><div className="activity-row" key={`${item.kind}-${item.batch_id}-${index}`}><span className="activity-icon"><Brain size={15}/></span><div><strong>{item.kind==='outcome'?'Batch outcome':'Daily observation'}{item.is_synthetic===1&&<DemoTag/>}</strong><small>{item.flower} {item.cultivar} · Batch #{item.batch_id||'—'} · {item.detail}</small></div><time>{dateLabel(item.activity_date,{month:'short',day:'numeric'})}</time></div>):<EmptyInline title="No recorded experiences yet" copy="Observations and event outcomes will appear here. Hindsight retention is reported when confirmed by the backend."/>}<div className="activity-footnote"><span className="small-sage-dot"/> Local records are shown here; Hindsight retention is only confirmed after a successful backend response.</div></section></div>
-    <InventoryPreview batches={batches} onNavigate={onNavigate}/>
-  </>}</>
-}
-function daysUntil(date) { const d=Math.ceil((new Date(`${date}T12:00:00`)-new Date(`${today}T12:00:00`))/86400000); return d===0?'Today':d===1?'Tomorrow':`${d} days` }
-function DemoTag(){return <span className="demo-tag">DEMO</span>}
-function PanelTitle({eyebrow,title,action}){return <div className="panel-title"><div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2></div>{action}</div>}
-function EmptyInline({title,copy,action}){return <div className="inline-empty"><span className="empty-flower"><Flower2 size={20}/></span><strong>{title}</strong><p>{copy}</p>{action}</div>}
-function InventoryPreview({batches,onNavigate}) {return <section className="panel inventory-preview"><PanelTitle eyebrow="FRESH FROM THE MARKET" title="Recently added batches" action={<button className="text-link" onClick={()=>onNavigate('Batch Inventory')}>View inventory <ArrowRight size={14}/></button>}/>{batches.length?<div className="preview-grid">{batches.slice(0,4).map(b=><BatchCard key={b.id} batch={b} onClick={()=>onNavigate('Batch Inventory',b)}/>)}</div>:<EmptyInline title="Your inventory is ready for its first bloom" copy="Add the flowers you have on hand and keep their progress close." action={<button className="text-link" onClick={()=>onNavigate('Batch Inventory')}>Add your first batch <ArrowRight size={14}/></button>}/>}</section>}
-
-function Inventory({batches,loading,error,onRefresh,onNavigate,activeBatch}) {
-  const [query,setQuery]=useState(''), [modal,setModal]=useState(false), [form,setForm]=useState({flower:'',cultivar:'',supplier:'',received_date:today,quantity:1,current_stage:stages[0],notes:''}), [saving,setSaving]=useState(false), [notice,setNotice]=useState('')
-  const [detail,setDetail]=useState(null),[detailLoading,setDetailLoading]=useState(false)
-  useEffect(()=>{if(activeBatch)openDetail(activeBatch)},[activeBatch])
-  async function openDetail(batch){setDetailLoading(true);try{const [rows,observations,outcomes]=await Promise.all([api('/batches'),api(`/batches/${batch.id}/observations`),api(`/batches/${batch.id}/outcomes`)]);setDetail({batch:rows.find(row=>row.id===batch.id)||batch,observations,outcomes})}catch(e){setNotice(e.message)}finally{setDetailLoading(false)}}
-  const filtered=batches.filter(b=>`${b.flower} ${b.cultivar} ${b.supplier} ${b.id}`.toLowerCase().includes(query.toLowerCase()))
-  async function create(e){e.preventDefault();if(saving)return;setSaving(true);setNotice('');try{await apiPost('/batches',{...form,quantity:Number(form.quantity)});setModal(false);setForm({flower:'',cultivar:'',supplier:'',received_date:today,quantity:1,current_stage:stages[0],notes:''});setNotice('Batch added to your inventory.');await onRefresh()}catch(err){setNotice(err.message)}finally{setSaving(false)}}
-  return <><PageHeading eyebrow="FLOWER INVENTORY" title="Batch inventory" description="Every stem has a starting point. Keep track of what’s arriving and how it’s opening." action={<button className="button button-primary" onClick={()=>setModal(true)}><Plus size={16}/> New batch</button>}/>{notice&&<Notice text={notice} onClose={()=>setNotice('')}/>}<div className="toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search flowers, cultivar, supplier…"/></div><span className="result-count">{batches.length} {batches.length===1?'batch':'batches'}</span></div><LoadState loading={loading} error={error} empty={batches.length===0?'No batches recorded yet. Add your first batch to begin tracking its bloom.':null} onRetry={onRefresh}/>{detailLoading&&!detail&&<div className="state-box"><span className="spinner"/>Loading batch observations and outcomes…</div>}{!loading&&!error&&batches.length>0&&<div className="inventory-grid">{filtered.map(b=><BatchCard key={b.id} batch={b} onClick={openDetail}/>)}</div>}{!loading&&!error&&batches.length>0&&filtered.length===0&&<div className="state-box">No batches match “{query}”.</div>}{modal&&<Modal title="Add a flower batch" onClose={()=>setModal(false)}><form className="form-grid" onSubmit={create}><Field label="Flower variety"><input required minLength="2" value={form.flower} onChange={e=>setForm({...form,flower:e.target.value})} placeholder="e.g. Peony"/></Field><Field label="Cultivar"><input value={form.cultivar} onChange={e=>setForm({...form,cultivar:e.target.value})} placeholder="e.g. Sarah Bernhardt"/></Field><Field label="Supplier"><input value={form.supplier} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder="Farm or wholesaler"/></Field><Field label="Arrival date"><input required type="date" value={form.received_date} onChange={e=>setForm({...form,received_date:e.target.value})}/></Field><Field label="Quantity (stems)"><input required min="1" type="number" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></Field><Field label="Current bloom stage"><select value={form.current_stage} onChange={e=>setForm({...form,current_stage:e.target.value})}>{stages.map(s=><option key={s}>{s}</option>)}</select></Field><Field label="Handling notes" wide><textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Storage, hydration, or handling details"/></Field><FormButtons busy={saving} onCancel={()=>setModal(false)} submit="Save batch"/></form></Modal>}{detail&&<BatchDetail detail={detail} onClose={()=>setDetail(null)} onRefresh={async()=>{await onRefresh();await openDetail(detail.batch)}}/>}</>
-}
-function BatchCard({batch,onClick}){return <button className="batch-card" onClick={()=>onClick(batch)}><div className="batch-card-top"><span className="batch-flower-icon"><Flower2 size={18}/></span><span className="batch-id">BATCH #{batch.id}{batch.is_synthetic&&<DemoTag/>}</span><ChevronRight size={16} className="batch-chevron"/></div><h3>{batch.flower}</h3><p>{batch.cultivar||'Cultivar not specified'}</p><div className="stage-line"><span className="stage-pill">{batch.latest_observed_stage||batch.current_stage}</span><strong>{batch.quantity}<small> stems</small></strong></div><div className="batch-meta"><span>Arrived {dateLabel(batch.received_date,{month:'short',day:'numeric'})}</span><span>{batch.supplier||'Supplier not listed'}</span></div></button>}
-function BatchDetail({detail,onClose,onRefresh}){const {batch,observations,outcomes}=detail;const [form,setForm]=useState({observed_on:today,bloom_stage:batch.latest_observed_stage||batch.current_stage,notes:''}),[saving,setSaving]=useState(false),[message,setMessage]=useState('');async function save(e){e.preventDefault();if(saving)return;setSaving(true);try{const result=await apiPost(`/batches/${batch.id}/observations`,form);setMessage(result.memory_saved?'Observation saved; Hindsight confirmed retention.':result.memory_status==='skipped'?'Observation saved; no memory retention was needed for this unchanged observation.':`Observation saved. Hindsight status: ${result.memory_status}.`);await onRefresh()}catch(err){setMessage(err.message)}finally{setSaving(false)}}return <Modal title={`${batch.flower} · Batch #${batch.id}`} onClose={onClose} wide><div className="detail-summary"><div><span>VARIETY</span><strong>{batch.flower}</strong></div><div><span>CULTIVAR</span><strong>{batch.cultivar||'Not specified'}</strong></div><div><span>ARRIVED</span><strong>{dateLabel(batch.received_date)}</strong></div><div><span>QUANTITY</span><strong>{batch.quantity} stems</strong></div><div><span>SUPPLIER</span><strong>{batch.supplier||'Not listed'}</strong></div><div><span>CURRENT STAGE</span><strong>{batch.latest_observed_stage||batch.current_stage}</strong></div></div><div className="detail-columns"><div><h3 className="subheading">Bloom journey</h3>{observations.length?<div className="observation-list">{observations.map((o,i)=><div className="observation-row" key={o.id||i}><span className="observation-dot"/><div><strong>{o.bloom_stage}</strong><small>{dateLabel(o.observed_on)}{o.notes?` · ${o.notes}`:''}</small></div></div>)}</div>:<div className="muted-copy">No daily observations recorded yet.</div>}<h3 className="subheading outcome-heading">Final outcome</h3>{outcomes.length?outcomes.map(o=><div className="outcome-card" key={o.id}><strong>{o.actual_stage}</strong><span>{dateLabel(o.recorded_on)} · {o.stems_used} stems used</span>{o.notes&&<p>{o.notes}</p>}</div>):<div className="muted-copy">No final outcome has been recorded for this batch.</div>}</div><form className="observation-form" onSubmit={save}><h3 className="subheading">Record an observation</h3>{message&&<Notice text={message} onClose={()=>setMessage('')}/>}<Field label="Observed on"><input type="date" required value={form.observed_on} onChange={e=>setForm({...form,observed_on:e.target.value})}/></Field><Field label="Bloom stage"><select value={form.bloom_stage} onChange={e=>setForm({...form,bloom_stage:e.target.value})}>{stages.map(s=><option key={s}>{s}</option>)}</select></Field><Field label="Notes"><textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="What do you notice today?"/></Field><button className="button button-primary full-width" disabled={saving}>{saving?'Saving…':'Save observation'} <ArrowRight size={15}/></button></form></div></Modal>}
-function EventPlanner({events,loading,error,onRefresh}){const [form,setForm]=useState({name:'',event_date:today,flower_name:'',stem_count:1,desired_stage:'Event-ready'}),[busy,setBusy]=useState(false),[message,setMessage]=useState('');async function submit(e){e.preventDefault();if(busy)return;setBusy(true);setMessage('');try{const result=await apiPost('/events',{...form,stem_count:Number(form.stem_count)});setMessage(`Event saved. Hindsight status: ${result.memory_status}.`);setForm({...form,name:'',flower_name:''});await onRefresh()}catch(err){setMessage(err.message)}finally{setBusy(false)}}return <><PageHeading eyebrow="PLAN AHEAD" title="Event planner" description="Tell BloomClock what the day calls for, then keep every floral detail in view."/><div className="event-layout"><section className="panel event-form-panel"><PanelTitle eyebrow="A DATE TO REMEMBER" title="Create an event"/><form className="form-grid" onSubmit={submit}><Field label="Event name" wide><input required minLength="2" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="e.g. Garden wedding"/></Field><Field label="Event date"><input required type="date" value={form.event_date} onChange={e=>setForm({...form,event_date:e.target.value})}/></Field><Field label="Flower type"><input value={form.flower_name} onChange={e=>setForm({...form,flower_name:e.target.value})} placeholder="e.g. Peony"/></Field><Field label="Required quantity (stems)"><input required type="number" min="1" value={form.stem_count} onChange={e=>setForm({...form,stem_count:e.target.value})}/></Field><Field label="Desired bloom stage"><select value={form.desired_stage} onChange={e=>setForm({...form,desired_stage:e.target.value})}>{stages.map(s=><option key={s}>{s}</option>)}</select></Field>{message&&<div className="form-message" role="status">{message}</div>}<button className="button button-primary full-width form-submit" disabled={busy}>{busy?'Saving event…':'Save event'} <ArrowRight size={16}/></button></form></section><section className="panel"><PanelTitle eyebrow="ON YOUR CALENDAR" title="Upcoming events"/><LoadState loading={loading} error={error} onRetry={onRefresh} empty={events.length===0?'Your planned events will appear here.':null}/>{!loading&&!error&&<div className="planned-events">{events.slice().sort((a,b)=>a.event_date.localeCompare(b.event_date)).map(e=><article className="planned-event" key={e.id}><div className="event-date-block"><strong>{dateLabel(e.event_date,{day:'2-digit'})}</strong><span>{dateLabel(e.event_date,{month:'short'}).toUpperCase()}</span></div><div className="planned-event-copy"><strong>{e.name}{e.is_synthetic&&<DemoTag/>}</strong><span>{e.flower_name||'Flower not specified'} · {e.stem_count} stems</span><small>{e.desired_stage} desired · {daysUntil(e.event_date)}</small></div></article>)}</div>}</section></div></>}
-function RecommendationResults({events,batches,recommendations,setRecommendations,loading,error,onRefresh}) {const [eventId,setEventId]=useState(''),[busy,setBusy]=useState(false),[approve,setApprove]=useState({}),[message,setMessage]=useState('');const data=recommendations[eventId];async function load(id){setEventId(id);if(!id)return;setBusy(true);setMessage('');setRecommendations(old=>{const next={...old};delete next[id];return next});try{const result=await api(`/events/${id}/recommendations`);setRecommendations(old=>({...old,[id]:result}))}catch(e){setMessage(e.message)}finally{setBusy(false)}}function approveBatch(rec){setApprove({...approve,[rec.batch_id]:true});setMessage(`Florist approval recorded for this session: Batch #${rec.batch_id}. Review the batch stage and quantity before allocating.`)}return <><PageHeading eyebrow="THOUGHTFUL MATCHES" title="Recommendations" description="Compare available batches with your event needs and the experience you’ve retained."/><section className="panel recommendation-panel"><div className="selector-row"><Field label="Choose an event"><select value={eventId} onChange={e=>load(e.target.value)}><option value="">Select an upcoming event…</option>{events.map(e=><option key={e.id} value={e.id}>{e.name} · {dateLabel(e.event_date)}</option>)}</select></Field><button className="button button-quiet" onClick={()=>eventId&&load(eventId)} disabled={!eventId||busy}><RefreshCw size={15}/> Refresh</button></div>{message&&<Notice text={message}/ >}{!eventId?<EmptyInline title="Choose an event to begin" copy="BloomClock will compare its flower, timing, stage, and quantity needs with your inventory."/>:busy?<div className="state-box"><span className="spinner"/>Checking available batches and historical evidence…</div>:data&&<><div className="recommendation-context"><div><span>EVENT</span><strong>{data.event.name}</strong></div><div><span>FLOWER</span><strong>{data.event.flower_name||'Any flower'}</strong></div><div><span>DATE</span><strong>{dateLabel(data.event.event_date)}</strong></div><div><span>NEEDS</span><strong>{data.event.stem_count} stems · {data.event.desired_stage}</strong></div></div><div className="memory-connection"><span className={`connection-indicator ${data.memory_status==='connected'?'connected':''}`}/><div><strong>Historical memory: {data.memory_status}</strong><span>{data.memory_error||data.historical_evidence_status||'Recommendations combine available inventory and recalled records.'}</span></div></div>{message&&<Notice text={message}/>}<div className="recommendation-list">{data.recommendations?.length?data.recommendations.map(rec=>{const batch=batches.find(item=>item.id===rec.batch_id);return <article className="recommendation-card" key={rec.batch_id}><div className="recommendation-main"><div><div className="recommendation-topline"><span className="match-label">BATCH MATCH</span><span className="match-score">{rec.compatibility_score ?? rec.score}<small> / 100</small></span></div><h3>{batch?.flower || 'Flower unavailable'} {batch?.cultivar&&<span>· {batch?.cultivar}</span>}</h3><p>Batch #{rec.batch_id} · {batch?.quantity ?? 'Quantity unavailable'} stems available · {batch?.latest_observed_stage || batch?.current_stage || 'Stage unavailable'}</p><p className="recommendation-reason">{rec.reason}</p><div className="supporting">{rec.historical_supporting_batch_ids?.length?<>Supporting history: {rec.historical_supporting_batch_ids.map(id=><span key={id}>#{id}</span>)}</>:'No supporting historical batch IDs were retrieved.'}</div></div><button className={`button ${approve[rec.batch_id]?'button-approved':'button-quiet'}`} onClick={()=>approveBatch(rec)}>{approve[rec.batch_id]?<><Check size={15}/> Approved</>:'Approve batch'}</button></div></article>}):<EmptyInline title="No matching batches found" copy={data.status||'Add suitable inventory to compare against this event.'}/>}</div>{data.historical_evidence?.length>0&&<section className="evidence-box"><h3>Supporting historical evidence</h3>{data.historical_evidence.map((item,i)=><blockquote key={i}><p>{item.text}</p><small>{item.source} · {item.batch_ids?.length?`Batch ${item.batch_ids.map(id=>`#${id}`).join(', ')}`:'Batch not identified'}</small></blockquote>)}</section>}<div className="limitations-box"><strong>Evidence limitations</strong><ul>{(data.limitations||[]).map((item,i)=><li key={i}>{item}</li>)}</ul></div></>}</section></>}
-function RecommendationsPage(props) {
-  return <><RecommendationResults {...props}/><OutcomeRecorder {...props}/></>
-}
-
-function OutcomeRecorder({events,batches,recommendations,setRecommendations,onRefresh}) {
-  const [form,setForm]=useState({event_id:'',batch_id:'',actual_stage:'Event-ready',recorded_on:today,stems_used:0,notes:''})
-  const [busy,setBusy]=useState(false)
-  const [message,setMessage]=useState('')
-  const event=events.find(item=>String(item.id)===String(form.event_id))
-  const eligibleBatches=batches.filter(batch=>!event?.flower_name||batch.flower.toLowerCase()===event.flower_name.toLowerCase())
-  async function submit(e){
-    e.preventDefault(); if(busy)return
-    setBusy(true);setMessage('')
-    try {
-      const payload={batch_id:form.batch_id?Number(form.batch_id):null,actual_stage:form.actual_stage,recorded_on:form.recorded_on,stems_used:Number(form.stems_used),notes:form.notes}
-      const result=await apiPost(`/events/${form.event_id}/outcomes`,payload)
-      const savedMessage=result.stored_in_hindsight?`Outcome recorded in BloomClock and retained in Hindsight (outcome #${result.outcome_id}).`:`Outcome recorded in BloomClock. Hindsight did not confirm retention: ${result.memory_error||result.memory_status}.`
-      setMessage(savedMessage)
-      await onRefresh()
-      try {
-        const updatedRecommendations=await api(`/events/${form.event_id}/recommendations`)
-        setRecommendations(current=>({...current,[form.event_id]:updatedRecommendations}))
-      } catch (refreshError) {
-        setMessage(`${savedMessage} Recommendations could not refresh: ${refreshError.message}`)
-      }
-    } catch(err) { setMessage(err.message) } finally { setBusy(false) }
+  const navigate = (next, batch = null) => {
+    setPage(next)
+    setActiveBatch(batch)
+    setMobileNav(false)
   }
-  return <section className="panel outcome-entry-panel">
-    <PanelTitle eyebrow="CLOSE THE LOOP" title="Record the event outcome"/>
-    <p className="muted-copy">Save what happened after the event. BloomClock records it locally and asks Hindsight to retain the experience for future recommendations.</p>
-    <form className="form-grid" onSubmit={submit}>
-      <Field label="Event"><select required value={form.event_id} onChange={e=>setForm({...form,event_id:e.target.value,batch_id:''})}><option value="">Choose the completed event…</option>{events.map(item=><option key={item.id} value={item.id}>{item.name} · {dateLabel(item.event_date)}</option>)}</select></Field>
-      <Field label="Batch used"><select value={form.batch_id} onChange={e=>{const batch=batches.find(item=>String(item.id)===e.target.value);setForm({...form,batch_id:e.target.value,stems_used:batch?Math.min(Number(form.stems_used)||batch.quantity,batch.quantity):0})}}><option value="">No specific batch</option>{eligibleBatches.map(batch=><option key={batch.id} value={batch.id}>Batch #{batch.id} · {batch.flower} · {batch.quantity} stems</option>)}</select></Field>
-      <Field label="Actual bloom stage"><select value={form.actual_stage} onChange={e=>setForm({...form,actual_stage:e.target.value})}>{stages.map(stage=><option key={stage}>{stage}</option>)}</select></Field>
-      <Field label="Recorded on"><input required type="date" value={form.recorded_on} onChange={e=>setForm({...form,recorded_on:e.target.value})}/></Field>
-      <Field label="Stems used"><input type="number" required min="0" max={form.batch_id?batches.find(item=>String(item.id)===String(form.batch_id))?.quantity:100000} value={form.stems_used} onChange={e=>setForm({...form,stems_used:e.target.value})}/></Field>
-      <Field label="Outcome notes"><input value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="What happened at the event?"/></Field>
-      {message&&<div className="form-message field-wide" role="status">{message}</div>}
-      <button className="button button-primary form-submit" disabled={busy||!form.event_id}>{busy?'Recording outcome and refreshing recommendations…':'Record outcome'} <ArrowRight size={15}/></button>
-    </form>
-  </section>
-}
 
-function MemoryCentre({memoryStatus,loading,error,onRefresh,batches,events}){const [flower,setFlower]=useState(''),[recall,setRecall]=useState(null),[reflection,setReflection]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');async function retrieve(e){e.preventDefault();setBusy(true);setMessage('');setReflection(null);try{const result=await api(`/memory/recall?flower_name=${encodeURIComponent(flower)}`);setRecall(result)}catch(err){setMessage(err.message);setRecall(null)}finally{setBusy(false)}}async function reflect(){if(!recall?.memories?.length)return;setBusy(true);setMessage('');try{const result=await apiPost('/memory/reflect',{query:`${flower} flower batch history`,context:recall.memories.map(m=>m.text).join('\n')});setReflection(result)}catch(e){setMessage(e.message)}finally{setBusy(false)}}const synthetic=[...batches,...events].filter(x=>x.is_synthetic);return <><PageHeading eyebrow="EXPERIENCE THAT GROWS" title="Memory centre" description="See what BloomClock can reach, what it remembers, and where the evidence has limits." action={<button className="button button-quiet" onClick={onRefresh}><RefreshCw size={15}/> Refresh status</button>}/><LoadState loading={loading} error={error} onRetry={onRefresh}/>{!loading&&!error&&<><section className="panel memory-status-panel"><PanelTitle eyebrow="HINDSIGHT CONNECTION" title="Memory connection"/><div className="connection-detail"><span className={`connection-large ${memoryStatus?.status==='connected'?'connected':''}`}><Brain size={22}/></span><div><strong>{memoryStatus?.status||'Status unavailable'}</strong><p>{memoryStatus?.message||'The backend has not confirmed a memory connection.'}</p></div><span className={`status-chip ${memoryStatus?.status==='connected'?'status-good':'status-muted'}`}>{memoryStatus?.configured?'Configured':'Not configured'}</span></div><div className="memory-meta"><span>Bank <strong>{memoryStatus?.bank_id||'Unavailable'}</strong></span><span>Service <strong>{memoryStatus?.base_url||'Unavailable'}</strong></span></div></section><div className="memory-two-col"><section className="panel"><PanelTitle eyebrow="RETRIEVE EXPERIENCE" title="Find retained memories"/><form className="recall-form" onSubmit={retrieve}><Field label="Flower variety"><input required minLength="2" value={flower} onChange={e=>setFlower(e.target.value)} placeholder="e.g. Peony"/></Field><button className="button button-primary" disabled={busy}>Retrieve <Search size={15}/></button></form>{busy&&<div className="muted-copy">Contacting the configured Hindsight bank…</div>}{message&&<Notice text={message}/ >}{recall&&<><div className="retrieved-heading"><strong>Retrieved memories</strong><span>{recall.memories.length} records · {recall.memory_status}</span></div>{recall.memories.length?recall.memories.map((m,i)=><article className="memory-record" key={i}><span>RETAINED EXPERIENCE{m.is_synthetic&&<DemoTag/>}</span><p>{m.text}</p><small>{m.batch_ids?.length?`Batch IDs: ${m.batch_ids.join(', ')}`:'No batch ID found in this record.'}</small></article>):<EmptyInline title="No memories returned" copy="The connected bank did not return matching experiences for this flower."/>}{recall.memories.length>0&&<button className="button button-quiet" onClick={reflect} disabled={busy}>Reflect on these memories <ArrowRight size={15}/></button>}</>}{reflection&&<div className="reflection-box"><span>REFLECTION SUMMARY</span><p>{reflection.text}</p>{reflection.based_on?.length>0&&<small>Based on {reflection.based_on.join(', ')}</small>}</div>}</section><section className="panel"><PanelTitle eyebrow="RECORDED IN BLOOMCLOCK" title="Previous batch outcomes"/>{synthetic.length>0&&<div className="synthetic-note"><strong>Synthetic demo records</strong><span>Marked records are generated examples and should not be treated as real florist history.</span></div>}<OutcomesList batches={batches} loading={loading} onError={setMessage}/></section></div></>}</>}
-function OutcomesList({batches,loading}){const [outcomes,setOutcomes]=useState([]),[outcomeLoading,setOutcomeLoading]=useState(true),[outcomeError,setOutcomeError]=useState('');useEffect(()=>{let live=true;setOutcomeLoading(true);setOutcomeError('');Promise.all(batches.map(async b=>(await api(`/batches/${b.id}/outcomes`)).map(r=>({...r,flower:b.flower,batch_synthetic:b.is_synthetic})))).then(rows=>{if(live)setOutcomes(rows.flat().sort((a,b)=>b.recorded_on.localeCompare(a.recorded_on)))}).catch(e=>{if(live)setOutcomeError(e.message)}).finally(()=>{if(live)setOutcomeLoading(false)});return()=>{live=false}},[batches]);if(loading||outcomeLoading)return <div className="state-box"><span className="spinner"/>Loading outcomes…</div>;if(outcomeError)return <div className="state-box error-state"><strong>We couldn’t load batch outcomes</strong><span>{outcomeError}</span></div>;return outcomes.length?<div className="outcome-list">{outcomes.map(o=><article className="outcome-row" key={o.id}><span className="outcome-flower"><Flower2 size={16}/></span><div><strong>{o.flower} · {o.actual_stage}{o.batch_synthetic&&<DemoTag/>}</strong><small>Batch #{o.batch_id||'—'} · {dateLabel(o.recorded_on)} · {o.stems_used} stems used</small>{o.notes&&<p>{o.notes}</p>}</div></article>)}</div>:<EmptyInline title="No batch outcomes recorded" copy="Completed event outcomes become useful historical experience for future planning."/>}
-function Modal({title,onClose,children,wide}){return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><section className={`modal ${wide?'modal-wide':''}`} role="dialog" aria-modal="true"><div className="modal-header"><h2>{title}</h2><button onClick={onClose} aria-label="Close"><X size={19}/></button></div>{children}</section></div>}
-function Field({label,children,wide}){return <label className={`field ${wide?'field-wide':''}`}><span>{label}</span>{children}</label>}
-function FormButtons({busy,onCancel,submit}){return <div className="form-actions field-wide"><button type="button" className="button button-quiet" onClick={onCancel}>Cancel</button><button className="button button-primary" disabled={busy}>{busy?'Saving…':submit} <ArrowRight size={15}/></button></div>}
-function Notice({text,onClose}){return <div className="notice" role="status">{text}{onClose&&<button onClick={onClose} aria-label="Dismiss"><X size={15}/></button>}</div>}
+  const refreshPage = async () => {
+    await reload()
+  }
+
+  const shellProps = {
+    batches,
+    events,
+    memoryStatus,
+    memoryActivity,
+    memoryActivityError,
+    loading,
+    error,
+    onRefresh: refreshPage,
+    onNavigate: navigate,
+    activeBatch,
+    recommendations,
+    setRecommendations,
+  }
+
+  return (
+    <AppShell
+      page={page}
+      batchCount={batches.length}
+      memoryStatus={memoryStatus}
+      mobileNav={mobileNav}
+      setMobileNav={setMobileNav}
+      onNavigate={navigate}
+    >
+      {page === 'Dashboard' && <DashboardPage {...shellProps} />}
+      {page === 'Batch Inventory' && <InventoryPage {...shellProps} />}
+      {page === 'Event Planner' && <EventPlannerPage {...shellProps} />}
+      {page === 'Recommendations' && <RecommendationsPage {...shellProps} />}
+      {page === 'Memory Centre' && <MemoryCentrePage {...shellProps} />}
+    </AppShell>
+  )
+}
 
 export default App

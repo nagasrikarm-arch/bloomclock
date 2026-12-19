@@ -104,10 +104,10 @@ def memory_text(batch: dict, batch_id: int) -> str:
     if outcome:
         outcome_text = (
             f"Final outcome: {outcome['actual_stage']} recorded {outcome['recorded_on']} "
-            f"for event {outcome['event_key']}; {outcome['notes']}"
+            f"for target scenario {outcome['event_key']}; {outcome['notes']}"
         )
     return (
-        f"ILLUSTRATIVE SYNTHETIC EXPERIENCE; not actual florist research. "
+        f"ILLUSTRATIVE SYNTHETIC EXPERIENCE; fictional software demonstration data, not observational research. "
         f"Synthetic seed key: {batch['seed_key']}. Batch ID: {batch_id}. "
         f"Flower variety: {batch['flower']}; cultivar: {batch['cultivar']}; supplier: {batch['supplier']}. "
         f"Initial bloom stage: {batch['initial_bloom_stage']}; arrival date: {batch['received_date']}. "
@@ -134,7 +134,7 @@ async def seed_hindsight(dataset: dict, batch_ids: dict[str, int]) -> tuple[int,
             batch_id = batch_ids[batch["seed_key"]]
             await service.retain(
                 content=memory_text(batch, batch_id),
-                context="Illustrative synthetic historical flower-batch experience for BloomClock demonstration.",
+                context="Illustrative synthetic batch lifecycle experience for BloomClock demonstration.",
                 metadata={"batch_id": str(batch_id), "seed_key": batch["seed_key"], "kind": "synthetic_seed"},
             )
             # Mark only after the real SDK retain returns successfully. A failed
@@ -158,7 +158,7 @@ def main() -> int:
         return 1
 
     print(dataset["dataset_label"])
-    print(f"SQLite seed complete: {batches} batches, {observations} observations, {outcomes} outcomes, {events} events inserted; existing seed records were retained.")
+    print(f"SQLite seed complete: {batches} batches, {observations} observations, {outcomes} outcomes, {events} target scenarios inserted; existing seed records were retained.")
     try:
         retained, memory_error = asyncio.run(seed_hindsight(dataset, batch_ids))
     except Exception as exc:

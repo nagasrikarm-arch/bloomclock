@@ -1,11 +1,11 @@
 {
-  "dataset_label": "ILLUSTRATIVE SYNTHETIC DATA — fictional records for software demonstration only; not florist research.",
+  "dataset_label": "ILLUSTRATIVE SYNTHETIC DATA — fictional records for software demonstration only; not observational research.",
   "batches": [
     {
       "seed_key": "synthetic-peony-001",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-08-30",
       "initial_bloom_stage": "Tight bud",
       "quantity": 60,
@@ -36,7 +36,7 @@
         "recorded_on": "2026-09-07",
         "actual_stage": "Fully open",
         "stems_used": 40,
-        "notes": "ILLUSTRATIVE CASE: opened too early for the desired event-ready stage.",
+        "notes": "ILLUSTRATIVE CASE: reached the target stage before the target date.",
         "is_synthetic": true
       }
     },
@@ -44,7 +44,7 @@
       "seed_key": "synthetic-peony-002",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-09-04",
       "initial_bloom_stage": "Tight bud",
       "quantity": 55,
@@ -83,7 +83,7 @@
       "seed_key": "synthetic-peony-003",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-09-10",
       "initial_bloom_stage": "Tight bud",
       "quantity": 48,
@@ -122,7 +122,7 @@
       "seed_key": "synthetic-peony-004",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-09-15",
       "initial_bloom_stage": "Tight bud",
       "quantity": 50,
@@ -161,7 +161,7 @@
       "seed_key": "synthetic-peony-005",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-09-22",
       "initial_bloom_stage": "Half-open",
       "quantity": 42,
@@ -188,7 +188,7 @@
       "seed_key": "synthetic-peony-006",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-09-28",
       "initial_bloom_stage": "Showing colour",
       "quantity": 64,
@@ -219,7 +219,7 @@
         "recorded_on": "2026-10-20",
         "actual_stage": "Event-ready",
         "stems_used": 50,
-        "notes": "ILLUSTRATIVE CASE: reached the requested stage on the event date.",
+        "notes": "ILLUSTRATIVE CASE: reached the requested stage on the target date.",
         "is_synthetic": true
       }
     },
@@ -227,7 +227,7 @@
       "seed_key": "synthetic-peony-007",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-10-03",
       "initial_bloom_stage": "Showing colour",
       "quantity": 38,
@@ -260,7 +260,7 @@
       "seed_key": "synthetic-peony-008",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-10-08",
       "initial_bloom_stage": "Tight bud",
       "quantity": 45,
@@ -299,7 +299,7 @@
       "seed_key": "synthetic-peony-009",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-10-17",
       "initial_bloom_stage": "Half-open",
       "quantity": 70,
@@ -315,7 +315,7 @@
         {
           "date": "2026-10-19",
           "stage": "Event-ready",
-          "notes": "Illustrative check; reached requested display stage.",
+          "notes": "Illustrative check; reached the requested target stage.",
           "is_synthetic": true
         },
         {
@@ -330,7 +330,7 @@
         "recorded_on": "2026-10-20",
         "actual_stage": "Event-ready",
         "stems_used": 60,
-        "notes": "ILLUSTRATIVE CASE: reached the requested stage for the event.",
+        "notes": "ILLUSTRATIVE CASE: reached the requested stage for the target scenario.",
         "is_synthetic": true
       }
     },
@@ -338,7 +338,7 @@
       "seed_key": "synthetic-peony-010",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-10-21",
       "initial_bloom_stage": "Tight bud",
       "quantity": 52,
@@ -377,7 +377,7 @@
       "seed_key": "synthetic-peony-011",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-10-29",
       "initial_bloom_stage": "Showing colour",
       "quantity": 44,
@@ -399,7 +399,7 @@
         {
           "date": "2026-11-03",
           "stage": "Half-open",
-          "notes": "Illustrative check; not fully open by event.",
+          "notes": "Illustrative check; not fully open by the target date.",
           "is_synthetic": true
         }
       ],
@@ -416,7 +416,7 @@
       "seed_key": "synthetic-peony-012",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-11-04",
       "initial_bloom_stage": "Fully open",
       "quantity": 35,
@@ -441,7 +441,7 @@
         "recorded_on": "2026-11-29",
         "actual_stage": "Fully open",
         "stems_used": 30,
-        "notes": "ILLUSTRATIVE CASE: too advanced for the requested half-open display stage.",
+        "notes": "ILLUSTRATIVE CASE: advanced beyond the requested half-open stage before the target date.",
         "is_synthetic": true
       }
     },
@@ -449,7 +449,7 @@
       "seed_key": "synthetic-peony-013",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-11-08",
       "initial_bloom_stage": "Half-open",
       "quantity": 62,
@@ -488,7 +488,7 @@
       "seed_key": "synthetic-peony-014",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-11-12",
       "initial_bloom_stage": "Fully open",
       "quantity": 40,
@@ -521,7 +521,7 @@
       "seed_key": "synthetic-peony-015",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-11-16",
       "initial_bloom_stage": "Tight bud",
       "quantity": 58,
@@ -548,7 +548,7 @@
       "seed_key": "synthetic-peony-016",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-11-19",
       "initial_bloom_stage": "Showing colour",
       "quantity": 46,
@@ -587,7 +587,7 @@
       "seed_key": "synthetic-peony-017",
       "flower": "Peony",
       "cultivar": "Sarah Bernhardt",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-11-26",
       "initial_bloom_stage": "Tight bud",
       "quantity": 75,
@@ -618,7 +618,7 @@
         "recorded_on": "2026-11-29",
         "actual_stage": "Event-ready",
         "stems_used": 65,
-        "notes": "ILLUSTRATIVE CASE: at desired stage on event date.",
+        "notes": "ILLUSTRATIVE CASE: at the desired stage on the target date.",
         "is_synthetic": true
       }
     },
@@ -626,7 +626,7 @@
       "seed_key": "synthetic-peony-018",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Morrowfield Floral (fictional)",
+      "supplier": "Synthetic source C (fictional)",
       "received_date": "2026-11-30",
       "initial_bloom_stage": "Showing colour",
       "quantity": 39,
@@ -665,7 +665,7 @@
       "seed_key": "synthetic-peony-019",
       "flower": "Peony",
       "cultivar": "Duchesse de Nemours",
-      "supplier": "Moonpetal Farm (fictional)",
+      "supplier": "Synthetic source A (fictional)",
       "received_date": "2026-12-07",
       "initial_bloom_stage": "Tight bud",
       "quantity": 54,
@@ -704,7 +704,7 @@
       "seed_key": "synthetic-peony-020",
       "flower": "Peony",
       "cultivar": "Coral Charm",
-      "supplier": "Willowglass Blooms (fictional)",
+      "supplier": "Synthetic source B (fictional)",
       "received_date": "2026-12-14",
       "initial_bloom_stage": "Half-open",
       "quantity": 41,
@@ -729,7 +729,7 @@
         "recorded_on": "2026-12-17",
         "actual_stage": "Fully open",
         "stems_used": 36,
-        "notes": "ILLUSTRATIVE CASE: opened earlier than the planned half-open display.",
+        "notes": "ILLUSTRATIVE CASE: advanced beyond the requested half-open stage before the target date.",
         "is_synthetic": true
       }
     }
@@ -737,7 +737,7 @@
   "events": [
     {
       "seed_key": "synthetic-past-event-1",
-      "name": "Illustrative September wedding",
+      "name": "Illustrative September readiness target",
       "flower_name": "Peony",
       "event_date": "2026-09-07",
       "desired_stage": "Event-ready",
@@ -747,7 +747,7 @@
     },
     {
       "seed_key": "synthetic-past-event-2",
-      "name": "Illustrative October celebration",
+      "name": "Illustrative October full-open target",
       "flower_name": "Peony",
       "event_date": "2026-10-20",
       "desired_stage": "Fully open",
@@ -757,7 +757,7 @@
     },
     {
       "seed_key": "synthetic-past-event-3",
-      "name": "Illustrative November showcase",
+      "name": "Illustrative November target-stage comparison",
       "flower_name": "Peony",
       "event_date": "2026-11-29",
       "desired_stage": "Event-ready",
@@ -767,7 +767,7 @@
     },
     {
       "seed_key": "synthetic-past-event-4",
-      "name": "Illustrative December showcase",
+      "name": "Illustrative December readiness target",
       "flower_name": "Peony",
       "event_date": "2026-12-17",
       "desired_stage": "Event-ready",
@@ -777,7 +777,7 @@
     },
     {
       "seed_key": "synthetic-upcoming-event-1",
-      "name": "Illustrative January wedding A",
+      "name": "Illustrative January time-constrained target A",
       "flower_name": "Peony",
       "event_date": "2027-01-09",
       "desired_stage": "Event-ready",
@@ -787,7 +787,7 @@
     },
     {
       "seed_key": "synthetic-upcoming-event-2",
-      "name": "Illustrative January wedding B",
+      "name": "Illustrative January stage-alignment target B",
       "flower_name": "Peony",
       "event_date": "2027-01-16",
       "desired_stage": "Half-open",
@@ -797,7 +797,7 @@
     },
     {
       "seed_key": "synthetic-upcoming-event-3",
-      "name": "Illustrative January gala",
+      "name": "Illustrative January evidence sufficiency scenario",
       "flower_name": "Peony",
       "event_date": "2027-01-23",
       "desired_stage": "Fully open",

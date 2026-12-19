@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.algorithms.batch_matcher import match_and_rank_batches
 from app.database import connect
-from app.models.workflow import BatchCreate, EventCreate, ObservationCreate, OutcomeCreate
+from app.models.workflow import BatchCreate, BatchUpdate, EventCreate, ObservationCreate, OutcomeCreate
 from app.services.hindsight_service import HindsightOperationError, hindsight_service
 
 router = APIRouter(tags=["BloomClock workflow"])
@@ -82,6 +82,28 @@ def create_batch(payload: BatchCreate):
         return batch_response(db.execute("SELECT * FROM batches WHERE id=?", (cursor.lastrowid,)).fetchone())
 
 
+@router.put("/batches/{batch_id}")
+def update_batch(batch_id: int, payload: BatchUpdate):
+    with connect() as db:
+        cursor = db.execute(
+            """UPDATE batches SET flower=?,cultivar=?,supplier=?,received_date=?,quantity=?,
+               initial_bloom_stage=?,notes=? WHERE id=?""",
+            (
+                payload.flower,
+                payload.cultivar,
+                payload.supplier,
+                payload.received_date.isoformat(),
+                payload.quantity,
+                payload.initial_bloom_stage,
+                payload.notes.strip(),
+                batch_id,
+            ),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(404, "Batch not found")
+        return batch_response(db.execute("SELECT * FROM batches WHERE id=?", (batch_id,)).fetchone())
+
+
 @router.post("/batches/{batch_id}/observations", status_code=201)
 async def add_observation(batch_id: int, payload: ObservationCreate):
     with connect() as db:
@@ -131,7 +153,7 @@ def _batch_memory_narrative(batch: dict, observations: list[dict], final_outcome
         f"Batch ID: {batch['id']}",
         f"Flower variety: {batch['flower']}",
         f"Cultivar: {batch['cultivar'] or 'not specified'}",
-        f"Supplier: {batch.get('supplier') or 'not specified'}",
+        f"Source organization: {batch.get('supplier') or 'not specified'}",
         f"Initial bloom stage: {batch['initial_bloom_stage'] or batch['current_stage']}",
         f"Arrival date: {batch['received_date']}",
         f"Handling conditions: {batch['notes'] or 'not specified'}",
@@ -140,7 +162,7 @@ def _batch_memory_narrative(batch: dict, observations: list[dict], final_outcome
     if final_outcome:
         details.append(
             f"Final outcome: {final_outcome['actual_stage']} on {final_outcome['recorded_on']}; "
-            f"event date {final_outcome['event_date']}; {final_outcome['notes'] or 'no additional outcome notes'}"
+            f"target date {final_outcome['event_date']}; {final_outcome['notes'] or 'no additional outcome notes'}"
         )
     else:
         details.append("Final outcome: not yet known.")
@@ -195,8 +217,8 @@ async def create_event(payload: EventCreate):
         for row in inventory
     )
     query = (
-        f"Historical flower batch experiences for {payload.flower_name or 'any flower'}; "
-        f"event date {payload.event_date.isoformat()}; desired bloom stage {payload.desired_stage}; "
+        f"Historical bloom batch experiences for {payload.flower_name or 'any variety'}; "
+        f"target date {payload.event_date.isoformat()}; required bloom stage {payload.desired_stage}; "
         f"required quantity {payload.stem_count}. Comparable current inventory: {batch_context or 'not available'}"
     )
     try:
@@ -228,7 +250,7 @@ async def recommendations(event_id: int):
     try:
         memories = await hindsight_service.recall(
             f"Historical batch experiences for {event['flower_name'] or 'cut flowers'}; "
-            f"future event {event['event_date']}; desired stage {event['desired_stage']}; "
+            f"target date {event['event_date']}; required stage {event['desired_stage']}; "
             f"quantity {event['stem_count']}; current comparable batches: {comparable_context or 'none'}"
         )
         memory_status = "connected"
@@ -257,9 +279,9 @@ async def recommendations(event_id: int):
     evidence += [{"source": "SQLite record linked by Hindsight batch ID", "batch_ids": [row["batch_id"]], "is_synthetic": bool(row["is_synthetic"]), "text": (
         f"Batch ID: {row['batch_id']}; {row['flower_name']} {row['cultivar'] or ''}; "
         f"initial stage {row['initial_bloom_stage']}; observed outcome {row['actual_outcome']} "
-        f"for {row['event_date']} event seeking {row['desired_stage']}"
+        f"for {row['event_date']} target scenario seeking {row['desired_stage']}"
     )} for row in matched_history]
-    result = {"event": event, **ranking, "historical_evidence": evidence, "memory_status": memory_status, "limitations": ["Compatibility scores rank observed similarities; they are not biological predictions or probabilities.", "No biological opening durations are assumed.", "Florist inspection and human approval are required before allocation."]}
+    result = {"event": event, **ranking, "historical_evidence": evidence, "memory_status": memory_status, "limitations": ["Compatibility scores rank observed similarities; they are not biological predictions or probabilities.", "No biological opening durations are assumed.", "Human review is required before allocation."]}
     if memory_error:
         result["memory_error"] = hindsight_service.message_for(memory_error)
     return result
@@ -288,8 +310,8 @@ async def record_outcome(event_id: int, payload: OutcomeCreate):
         # Keep an explicit, identifiable outcome memory even when no inventory
         # batch was linked to the event.
         narrative = (
-            f"Batch ID: unspecified. Flower variety: {event['flower_name'] or 'not specified'}. "
-            f"Event date: {event['event_date']}. Desired bloom stage: {event['desired_stage']}. "
+            f"Batch ID: unspecified. Target variety: {event['flower_name'] or 'not specified'}. "
+            f"Target date: {event['event_date']}. Required bloom stage: {event['desired_stage']}. "
             f"Final outcome: {payload.actual_stage} on {payload.recorded_on.isoformat()}. "
             f"Outcome notes: {payload.notes or 'none'}"
         )

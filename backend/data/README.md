@@ -2,9 +2,9 @@
 
 `synthetic_seed.json` contains 20 fictional historical peony batches across three illustrative cultivars: Sarah Bernhardt, Coral Charm, and Duchesse de Nemours. The data includes tight buds, showing-colour, half-open, and fully open starting stages; early, ready, late, and unexpected outcomes; and batches with intentionally sparse observation histories.
 
-There are 52 dated observation records, 20 outcome records, four completed illustrative events, and three future event scenarios dated in January 2027. Suppliers are fictional. Every batch, observation, outcome, and event is explicitly marked `is_synthetic: true`. The batch notes and dataset label also say the records are illustrative.
+There are 52 dated observation records, 20 outcome records, four completed target scenarios, and three future scenarios dated in January 2027. Sources are fictional. Every batch, observation, outcome, and scenario is explicitly marked `is_synthetic: true`. The batch notes and dataset label also say the records are illustrative.
 
-This is fabricated demonstration data. It is not actual florist research, does not represent validated horticultural measurements, and must not be used to claim scientific prediction accuracy. Sparse-history cases are included to demonstrate why missing evidence should stay visible.
+This is fictional software demonstration data, not observational research. It does not represent validated horticultural measurements and must not be used to claim scientific prediction accuracy. Sparse-history cases are included to demonstrate why missing evidence should stay visible.
 
 ## Seed safely
 

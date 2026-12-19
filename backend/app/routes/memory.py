@@ -49,13 +49,13 @@ async def recall_memories(
     event_date: str = Query(default="", max_length=10),
     desired_bloom_stage: str = Query(default="", max_length=40),
 ):
-    query_parts = [f"Historical cut-flower batch experiences for {flower_name.strip()}"]
+    query_parts = [f"Historical bloom batch experiences for {flower_name.strip()}"]
     if initial_bloom_stage.strip():
         query_parts.append(f"starting at {initial_bloom_stage.strip()} bloom stage")
     if handling_conditions.strip():
         query_parts.append(f"handled under these conditions: {handling_conditions.strip()}")
     if desired_bloom_stage.strip():
-        query_parts.append(f"for an event seeking {desired_bloom_stage.strip()} bloom")
+        query_parts.append(f"for a target scenario seeking {desired_bloom_stage.strip()} bloom")
     if event_date.strip():
         query_parts.append(f"by {event_date.strip()}")
     query = "; ".join(query_parts)

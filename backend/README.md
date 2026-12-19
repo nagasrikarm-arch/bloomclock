@@ -36,4 +36,4 @@ The synthetic dataset is optional, fictional, and explicitly labelled. To seed a
 
 The seed script writes SQLite records first, then tries Hindsight. If the memory service is unavailable, the SQLite rows remain, the script reports the failed Hindsight step, and a later run can retry the labelled memory writes.
 
-Do not use synthetic records as evidence of real florist outcomes or scientific accuracy. See [data/README.md](data/README.md).
+Do not use synthetic records as evidence of observed batch outcomes or scientific accuracy. See [data/README.md](data/README.md).

@@ -256,7 +256,7 @@ def match_and_rank_batches(
             limitations.insert(0, "Insufficient historical evidence.")
         if len(support_ids) < MINIMUM_HISTORICAL_BATCHES:
             limitations.append("Fewer than two distinct comparable historical batches support this candidate.")
-        limitations.append("Florist inspection and human approval are required before allocation.")
+        limitations.append("Human review is required before allocation.")
         recommendations.append({
             "batch_id": batch.get("batch_id", batch.get("id")),
             "compatibility_score": round(compatibility, 1),

@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: bloomclock-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    disk:
+      name: bloomclock-sqlite
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: BLOOMCLOCK_DB_PATH
+        value: /var/data/bloomclock.db
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: HINDSIGHT_API_KEY
+        sync: false
+      - key: HINDSIGHT_BANK_ID
+        sync: false
+      - key: HINDSIGHT_BASE_URL
+        value: https://api.hindsight.ai

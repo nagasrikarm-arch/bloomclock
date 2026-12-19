@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
+
+:root {
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --bg-porcelain: #FBF8F4;
+  --surface-card: #fffdfa;
+  --surface-warm: #F6E9E6;
+  --surface-subtle: #f3eee8;
+  --text-primary: #2A2F2B;
+  --text-secondary: #414a43;
+  --text-muted: #58635b;
+  --text-faint: #68716a;
+  --rose-quartz: #E8B4BC;
+  --rose-quartz-deep: #713b46;
+  --rose-quartz-soft: #F6E9E6;
+  --rose-quartz-border: #e8c9c9;
+  --botanical-green: #6B8E76;
+  --botanical-green-deep: #45634e;
+  --botanical-green-hover: #557760;
+  --botanical-green-soft: #edf3ed;
+  --botanical-green-border: #cbd9cc;
+  --antique-brass: #B89352;
+  --antique-brass-deep: #715321;
+  --antique-brass-soft: #f6f0e4;
+  --antique-brass-border: #e4d5b8;
+  --border-subtle: #E7DED6;
+  --border-strong: #d6cbc1;
+  --danger-text: #8c3f39;
+  --danger-soft: #fdf4f3;
+  --danger-border: #edd0cd;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 10px rgba(58, 46, 35, 0.035);
+  --shadow-hover: 0 12px 28px -18px rgba(58, 46, 35, 0.22);
+  --shadow-modal: 0 28px 70px -24px rgba(34, 41, 35, 0.28);
+  --ease-atelier: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-base: 280ms;
+  --dur-slow: 520ms;
+}

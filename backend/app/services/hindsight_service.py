@@ -5,9 +5,12 @@ reuses the configured bank and never creates one during application startup.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class HindsightOperationError(RuntimeError):
@@ -58,6 +61,15 @@ class HindsightService:
             404: "bank_not_found",
         }.get(status_code, fallback)
 
+    @staticmethod
+    def _log_failure(operation: str, code: str, exc: Exception) -> None:
+        logger.warning(
+            "Hindsight %s failed (code=%s, exception_type=%s)",
+            operation,
+            code,
+            type(exc).__name__,
+        )
+
     async def status(self) -> dict[str, Any]:
         """Probe the configured bank using documented recall and report status."""
         if not self.api_key:
@@ -70,8 +82,10 @@ class HindsightService:
             return self._status_payload("connected", "Hindsight Cloud is reachable and the configured bank is available.")
         except HindsightOperationError as exc:
             self._last_error = exc.code
+            self._log_failure("status", exc.code, exc)
         except Exception as exc:
             self._last_error = self._error_code(exc)
+            self._log_failure("status", self._last_error, exc)
         return self._status_payload(self._last_error or "connection_error", self._status_message(self._last_error))
 
     def _status_payload(self, status: str, message: str) -> dict[str, Any]:
@@ -93,6 +107,7 @@ class HindsightService:
             "credits_exhausted": "The Hindsight account has insufficient credits.",
             "bank_not_found": "The configured bank was not found. Check HINDSIGHT_BANK_ID in Hindsight Cloud.",
             "invalid_request": "Hindsight rejected the request. Check the bank and request details.",
+            "retain_not_confirmed": "Hindsight did not confirm that the experience was stored.",
             "connection_error": "Could not reach Hindsight Cloud. Check the network and base URL.",
             "client_initialization_failed": "The Hindsight SDK client could not be initialized.",
         }.get(code, "Hindsight is unavailable. Check the backend configuration and service status.")
@@ -104,30 +119,44 @@ class HindsightService:
     async def retain(self, *, content: str, context: str, metadata: dict[str, str]) -> None:
         """Retain one narrative using documented SDK arguments."""
         try:
-            await self._get_client().aretain(
+            result = await self._get_client().aretain(
                 bank_id=self.bank_id,
                 content=content,
                 context=context,
                 metadata=metadata,
             )
-            self._last_error = None
-        except HindsightOperationError:
+        except HindsightOperationError as exc:
+            self._last_error = exc.code
+            self._log_failure("retain", exc.code, exc)
             raise
         except Exception as exc:
             code = self._error_code(exc)
             self._last_error = code
+            self._log_failure("retain", code, exc)
             raise HindsightOperationError(code) from None
+        if not result.success or result.items_count <= 0:
+            self._last_error = "retain_not_confirmed"
+            logger.warning(
+                "Hindsight retain was not confirmed (success=%s, items_count=%s)",
+                result.success,
+                result.items_count,
+            )
+            raise HindsightOperationError(self._last_error)
+        self._last_error = None
 
     async def recall(self, query: str) -> list[dict[str, Any]]:
         """Return real recalled memories and batch identifiers found in text."""
         try:
             response = await self._get_client().arecall(bank_id=self.bank_id, query=query, budget="mid")
             self._last_error = None
-        except HindsightOperationError:
+        except HindsightOperationError as exc:
+            self._last_error = exc.code
+            self._log_failure("recall", exc.code, exc)
             raise
         except Exception as exc:
             code = self._error_code(exc)
             self._last_error = code
+            self._log_failure("recall", code, exc)
             raise HindsightOperationError(code) from None
 
         memories = []
@@ -148,19 +177,31 @@ class HindsightService:
                 query=query,
                 context=context,
                 budget="mid",
+                include_facts=True,
             )
             self._last_error = None
-        except HindsightOperationError:
+        except HindsightOperationError as exc:
+            self._last_error = exc.code
+            self._log_failure("reflect", exc.code, exc)
             raise
         except Exception as exc:
             code = self._error_code(exc)
             self._last_error = code
+            self._log_failure("reflect", code, exc)
             raise HindsightOperationError(code) from None
 
-        based_on = getattr(response, "based_on", None) or []
+        evidence = getattr(response, "based_on", None)
+        based_on = []
+        if evidence:
+            based_on.extend(f"Memory: {item.text}" for item in (evidence.memories or []))
+            based_on.extend(f"Mental model: {item.text}" for item in (evidence.mental_models or []))
+            based_on.extend(
+                f"Directive: {item.name}: {item.content}"
+                for item in (evidence.directives or [])
+            )
         return {
             "text": response.text,
-            "based_on": [str(source) for source in based_on],
+            "based_on": based_on,
             "batch_ids": self.extract_batch_ids(response.text),
         }
 

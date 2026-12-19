@@ -6,7 +6,7 @@ BloomClock is a single-workspace React/Vite client backed by a FastAPI service. 
 
 ```mermaid
 flowchart LR
-  Person[Florist] --> React[React workspace]
+  Operator[Research or operations user] --> React[Experiential intelligence workspace]
   React -->|JSON over /api| FastAPI[FastAPI routes]
   FastAPI --> SQLite[(SQLite)]
   FastAPI --> Matcher[batch_matcher.py]
@@ -16,11 +16,11 @@ flowchart LR
   FastAPI -->|records, compatibility score, evidence limits| React
 ```
 
-1. The React client calls the central API helper in `frontend/src/api.js`. During development Vite proxies `/api` to `VITE_BACKEND_ORIGIN`.
+1. The React client calls the central API helper in `frontend/src/services/api.js`. During development Vite proxies `/api` to `VITE_BACKEND_ORIGIN`.
 2. FastAPI validates request payloads with Pydantic models and reads/writes SQLite through `backend/app/database.py`.
 3. Observation and outcome narratives are retained when meaningful/recorded. Hindsight failures are reported as memory failures; they do not undo local workflow records.
-4. For recommendations, the API recalls actual Hindsight results, extracts batch IDs from returned text, and selects SQLite outcome rows linked to those IDs.
-5. The matcher filters inventory and ranks current-stage fit. It uses a historical component only when a candidate has at least two distinct comparable outcomes. Missing history does not produce fabricated evidence.
+4. For candidate comparisons, the API recalls actual Hindsight results, extracts batch IDs from returned text, and selects SQLite outcome rows linked to those IDs.
+5. The matcher filters batch records and ranks current-stage fit. It uses a historical component only when a candidate has at least two distinct comparable outcomes. Missing history does not produce fabricated evidence.
 
 ## SQLite entities
 
@@ -79,13 +79,13 @@ The application mounts the workflow and memory routers both at `/api` and at unp
 | `GET /api/batches/{id}/observations` | List batch observations |
 | `POST /api/batches/{id}/observations` | Record an observation; optionally retain a meaningful narrative |
 | `GET /api/batches/{id}/outcomes` | List outcomes linked to a batch |
-| `GET /api/events` | List events |
-| `POST /api/events` | Create an event and attempt an initial memory recall |
+| `GET /api/events` | List target scenarios (legacy route name retained) |
+| `POST /api/events` | Configure a target scenario and attempt an initial memory recall |
 | `GET /api/events/{id}/recommendations` | Recall evidence and rank eligible batches |
-| `POST /api/events/{id}/outcomes` | Record an outcome and attempt Hindsight retention |
+| `POST /api/events/{id}/outcomes` | Record a scenario outcome and attempt Hindsight retention |
 | `GET /api/memory/status` | Probe configured Hindsight access |
 | `GET /api/memory/activity` | List recent local observation/outcome activity |
-| `GET /api/memory/recall` | Semantic recall by flower and optional context |
+| `GET /api/memory/recall` | Semantic recall by batch variety and optional context |
 | `POST /api/memory/reflect` | Ask Hindsight to summarize context and evidence limits |
 | `POST /api/plans` | Return a standalone unvalidated conditioning-day heuristic |
 
@@ -101,9 +101,9 @@ Synthetic memory text and linked SQLite rows carry a synthetic flag so the UI ca
 
 `backend/app/algorithms/batch_matcher.py`:
 
-- Requires a flower, desired stage, event date, and positive quantity.
-- Excludes historical-only batches, mismatched flowers, invalid/incomplete batches, zero stock, and quantities below event demand.
-- Maps recognized stage labels to ordinal values and calculates stage closeness. The event date is not used to infer days to bloom.
+- Requires a variety, desired stage, target date, and positive quantity.
+- Excludes historical-only batches, mismatched varieties, invalid/incomplete batches, unavailable quantities, and quantities below target demand.
+- Maps recognized stage labels to ordinal values and calculates stage closeness. The target date is not used to infer days to bloom.
 - Links only SQLite outcomes whose batch IDs were present in an actual Hindsight recall result.
 - Compares each candidate with same-flower outcomes using outcome stage, historical starting stage, cultivar, and handling text. The within-history weights are 45%, 30%, 15%, and 10%, with missing comparisons omitted and weights normalized.
 - Requires two distinct comparable outcome batch IDs per candidate before the history component affects the result. The combined score weights stage and history equally (50% each).

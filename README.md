@@ -1,26 +1,26 @@
 # BloomClock
 
-BloomClock is a florist workspace for tracking cut-flower batches, planning events, recording outcomes, and comparing current stock with clearly qualified historical experience.
+**BloomClock — Experiential Intelligence for Predictive Bloom Dynamics** is an AI-powered experience-memory and decision-support platform. It organizes batch-level observations and outcomes, retrieves relevant historical narratives, and ranks batch-stage compatibility against a target date. Its botanical visual identity reflects the subject matter; the product is a premium analytical software platform.
 
 ## The problem
 
-Florists make event-day decisions using a mix of inventory notes, daily observations, and what they remember from previous batches. Those records are easy to scatter or lose. BloomClock brings the operational records together and makes its batch comparisons explainable, while keeping historical evidence and its limits visible.
+Batch observations, environmental notes, and outcomes are useful only when their evidence and limitations remain traceable. BloomClock combines structured SQLite records with Hindsight narrative retrieval to support explainable batch comparisons without overstating predictive accuracy.
 
 ## How it works
 
-1. Record a flower batch, its arrival date, quantity, initial stage, supplier, and handling notes.
-2. Add dated observations as the batch opens.
-3. Create an event with the desired flower, date, stage, and stem count.
-4. Request a recommendation. FastAPI filters available batches and ranks them by stage fit. Historical similarity contributes only when at least two distinct, Hindsight-recalled outcomes can be linked to structured SQLite outcome records.
-5. Record what happened. The outcome and stem usage are stored in SQLite, and BloomClock asks Hindsight to retain a narrative for later recall.
+1. Create a batch record with its arrival date, quantity, initial maturity, source, and environmental or handling parameters.
+2. Record dated observations to build a batch lifecycle timeline.
+3. Configure a target scenario with a variety, date, required stage, and quantity.
+4. Evaluate candidate batches. FastAPI ranks current-stage compatibility; historical similarity contributes only when at least two distinct, Hindsight-recalled outcomes link to structured SQLite records.
+5. Record the observed outcome. SQLite stores the structured result, and BloomClock asks Hindsight to retain a narrative for later retrieval.
 
 Scores are compatibility points for sorting options. They are not probabilities, opening-time forecasts, or scientifically validated predictions. With no qualifying history, batches can still be ranked by stage fit and the interface reports insufficient historical evidence.
 
 ## Features
 
-- Batch inventory with search, current stage, quantity, and handling details.
+- Batch data repository with search, current stage, quantity, source, and handling details.
 - Dated bloom observations and a per-batch observation and outcome history.
-- Event planning with flower, date, requested stage, and quantity.
+- Target scenario configuration with variety, target date, required stage, and quantity.
 - Explainable recommendation factors, excluded-batch reasons, recalled evidence, and limitations.
 - Outcome recording that reduces the selected batch's available quantity.
 - Hindsight status, semantic recall, and reflection endpoints, with explicit unavailable/error states.
@@ -41,7 +41,7 @@ Scores are compatibility points for sorting options. They are not probabilities,
 
 ```mermaid
 flowchart LR
-  Florist[Florist] --> UI[React and Vite]
+  Operator[Research or operations user] --> UI[React and Vite]
   UI -->|/api requests| API[FastAPI]
   API --> DB[(SQLite\n_batches, observations, events, outcomes)]
   API --> Matcher[Batch compatibility matcher]
@@ -55,9 +55,9 @@ See [docs/architecture.md](docs/architecture.md) for the record relationships, e
 
 ## Hindsight integration
 
-Hindsight stores and retrieves narrative batch experience; SQLite remains the source of structured dates, stages, IDs, and quantities. Meaningful observations and recorded outcomes are sent to the configured existing Hindsight bank. The Memory Centre calls the real backend recall and reflect endpoints. Recommendation code uses actual recalled batch IDs to select matching SQLite outcome rows; unlinked outcomes do not contribute historical scores.
+Hindsight stores and retrieves narrative batch experience; SQLite remains the source of structured dates, stages, IDs, observations, and quantities. Meaningful observations and recorded outcomes are sent to the configured existing Hindsight bank. The Experiential Memory page calls the real backend recall and reflect endpoints. Recommendation code uses actual recalled batch IDs to select matching SQLite outcome rows; unlinked outcomes do not contribute historical scores.
 
-The application does not create a Hindsight bank. Configure an API key with access to an existing bank. Without a working Hindsight connection, local batch, event, observation, and outcome records remain usable. Memory actions report their status, and recommendations fall back to stage fit with insufficient-history messaging; BloomClock does not substitute fabricated memories.
+The application does not create a Hindsight bank. Configure an API key with access to an existing bank. Without a working Hindsight connection, local batch, target-scenario, observation, and outcome records remain usable. Memory actions report their status, and recommendations fall back to stage fit with insufficient-history messaging; BloomClock does not substitute fabricated memories.
 
 ## Database design
 
@@ -67,8 +67,8 @@ The SQLite database is created at `backend/bloomclock.db` by default. Set `BLOOM
 | --- | --- | --- |
 | `batches` | Flower, cultivar, supplier, arrival date, quantity, stages, notes, synthetic/history flags | Parent of observations and optional outcome links |
 | `observations` | Batch ID, observation date, bloom stage, notes | `batch_id` references `batches.id` |
-| `events` | Name, flower, event date, desired stage, requested stem count | Parent of outcomes |
-| `outcomes` | Event ID, optional batch ID, recorded date, actual stage, stems used, notes | References `events.id`; optional `batch_id` references `batches.id` |
+| `events` | Target-scenario name, variety, target date, required stage, quantity | Parent of outcomes (legacy table and API naming retained) |
+| `outcomes` | Scenario ID, optional batch ID, recorded date, actual stage, units used, notes | References `events.id`; optional `batch_id` references `batches.id` |
 | `seed_memory_records` | Idempotency markers for synthetic Hindsight seeding | Used by the seed script |
 
 Dates are stored as ISO calendar dates (`YYYY-MM-DD`). Quantities and final outcomes are read from structured records rather than inferred from narrative text.
@@ -77,13 +77,13 @@ Dates are stored as ISO calendar dates (`YYYY-MM-DD`). Quantities and final outc
 
 Implemented in [`backend/app/algorithms/batch_matcher.py`](backend/app/algorithms/batch_matcher.py):
 
-1. Reject incomplete event inputs and exclude batches with missing fields, a mismatched flower, no remaining stems, insufficient quantity, or a historical-only inventory flag.
+1. Reject incomplete target inputs and exclude batches with missing fields, a mismatched variety, no remaining stems, insufficient quantity, or a historical-only record.
 2. Calculate current-stage fit from an ordinal stage map.
 3. Resolve IDs found in actual Hindsight recall text to SQLite outcomes. Compare a candidate with distinct, same-flower outcome batches using outcome stage (45% of the history component), starting stage (30%), cultivar (15%), and handling-text overlap (10%). Missing optional comparisons are omitted and remaining weights are normalized.
 4. Use a 50/50 combination of stage fit and historical similarity only when the candidate has at least two distinct comparable outcomes. Otherwise, sort by stage fit and state the evidence limitation.
 5. Return compatibility factors, linked supporting batch IDs, exclusions, and a human-approval requirement.
 
-The event date is retained as structured event data and included in the memory query; the matcher does not estimate opening duration from it. These rules have no scientific validation or accuracy claim.
+The target date is retained as structured scenario data and included in the memory query; the matcher does not estimate opening duration from it. These rules have no scientific validation or accuracy claim.
 
 ## Installation and configuration
 
@@ -128,15 +128,46 @@ npm run dev
 
 Open `http://localhost:5173`. API health is at `http://127.0.0.1:8000/health`; interactive API docs are at `http://127.0.0.1:8000/docs`.
 
+## Manual production deployment
+
+### Render API
+
+The root [`render.yaml`](render.yaml) defines the FastAPI web service, its startup command, health check, and a 1 GB persistent disk mounted at `/var/data`. Deploy it as a Render Blueprint, or configure the same settings manually:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Health check path | `/health` |
+| Persistent disk mount | `/var/data` (1 GB; paid Render plan required) |
+| `BLOOMCLOCK_DB_PATH` | `/var/data/bloomclock.db` |
+
+Set `FRONTEND_ORIGINS` to the exact Vercel production origin(s), comma-separated and without trailing slashes. Set `HINDSIGHT_API_KEY` to a newly rotated backend-only key and `HINDSIGHT_BANK_ID` to the existing bank you intend to use. Do not reuse the previously exposed key. `HINDSIGHT_BASE_URL` defaults to `https://api.hindsight.ai`. Never define the Hindsight key as a Vercel or `VITE_` variable.
+
+The persistent disk keeps SQLite records through service restarts and redeploys. This single-instance SQLite setup is not suitable for horizontal scaling or concurrent multi-instance deployment; arrange backups for the mounted database. SQLite commits operational records independently of Hindsight retention, so a failed memory write leaves the SQLite record intact but is not automatically retried.
+
+### Vercel frontend
+
+Create a Vercel project from this repository with **Root Directory** `frontend`, **Framework Preset** `Vite`, **Build Command** `npm run build`, and **Output Directory** `dist`. Set this build-time environment variable:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_BASE_URL` | `https://<your-render-service>.onrender.com/api` |
+
+Replace the example host with the Render service's actual public URL. Add the exact Vercel production origin (and any custom production domain) to the Render `FRONTEND_ORIGINS` value. Vite's `/api` proxy is for local development only; production requests use `VITE_API_BASE_URL`.
+
+Before making the services public, configure the rotated Hindsight key and existing bank, verify `/health`, and address the application's current lack of authentication and per-studio authorization. CORS is not access control; the current API must not be treated as private or multi-tenant.
+
 ## Demo workflow
 
-Create a batch → add an observation → create an event → request recommendations → record the actual event outcome → return later and request recommendations again. With a reachable Hindsight bank, retained narratives can be recalled and reflected on in Memory Centre. Without it, the interface shows the unavailable state and still uses the local structured workflow.
+Create a batch record → add an observation → configure a target scenario → compare candidate batches → record the observed outcome → return later and rerun the comparison. With a reachable Hindsight bank, retained narratives can be recalled and reflected on in Experiential Memory. Without it, the interface shows the unavailable state and keeps the local structured workflow available.
 
 For a presenter-friendly walkthrough, see [docs/demo-script.md](docs/demo-script.md).
 
 ## Synthetic data disclaimer
 
-`backend/data/synthetic_seed.json` contains fictional demonstration records, not florist research. The records are marked synthetic and historical; the seeder does not load them automatically. Run `backend/seed_synthetic_data.py` from `backend/` to insert the records into SQLite and, when Hindsight is configured, retain clearly labelled synthetic narratives. These examples must not be represented as real customer experience or scientific evidence.
+`backend/data/synthetic_seed.json` contains fictional demonstration records, not observational research. The records are marked synthetic and historical; the seeder does not load them automatically. Run `backend/seed_synthetic_data.py` from `backend/` to insert the records into SQLite and, when Hindsight is configured, retain clearly labelled synthetic narratives. These examples must not be represented as real operational experience or scientific evidence.
 
 ```powershell
 Push-Location backend
@@ -157,7 +188,7 @@ The seeder writes SQLite first and then attempts Hindsight retention. If Hindsig
 
 ## Screenshots
 
-No application screenshots are currently included. Add reviewed screenshots here when they are available; do not use synthetic demo data in a way that could be mistaken for real florist records.
+No application screenshots are currently included. Add reviewed screenshots here when they are available; do not use synthetic demo data in a way that could be mistaken for observed records.
 
 ## Future improvements
 

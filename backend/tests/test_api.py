@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from hindsight_client.hindsight_client import RetainResponse
 
 from app import database
 from app.main import app
@@ -70,6 +71,68 @@ class BloomClockApiTests(unittest.TestCase):
             "initial_bloom_stage": "Bud", "quantity": 0,
         })
         self.assertEqual(response.status_code, 422)
+
+    def test_batch_update_preserves_id_observations_outcomes_and_current_stage(self):
+        batch = self.client.post("/batches", json={
+            "flower": "Peony", "cultivar": "Old cultivar", "supplier": "Old farm",
+            "received_date": "2026-06-01", "current_stage": "Tight bud", "quantity": 40,
+            "notes": "Original handling",
+        }).json()
+        with patch.object(hindsight_service, "retain", return_value=None):
+            observation = self.client.post(f"/batches/{batch['id']}/observations", json={
+                "observed_on": "2026-06-02", "bloom_stage": "Showing colour", "notes": "Opened evenly",
+            }).json()
+            event = self.client.post("/events", json={
+                "name": "June event", "event_date": "2026-06-08", "flower_name": "Peony",
+                "desired_stage": "Event-ready", "stem_count": 8,
+            }).json()
+            outcome = self.client.post(f"/events/{event['id']}/outcomes", json={
+                "batch_id": batch["id"], "recorded_on": "2026-06-08",
+                "actual_stage": "Event-ready", "stems_used": 3, "notes": "Recorded outcome",
+            })
+        self.assertEqual(outcome.status_code, 201)
+        observations_before = self.client.get(f"/batches/{batch['id']}/observations").json()
+        outcomes_before = self.client.get(f"/batches/{batch['id']}/outcomes").json()
+
+        updated = self.client.put(f"/batches/{batch['id']}", json={
+            "flower_name": "Ranunculus", "cultivar": "New cultivar", "supplier": "New farm",
+            "arrival_date": "2026-06-03", "initial_bloom_stage": "Bud", "quantity": 12,
+            "handling_notes": "Updated handling",
+        })
+
+        self.assertEqual(updated.status_code, 200)
+        data = updated.json()
+        self.assertEqual(data["id"], batch["id"])
+        self.assertEqual(data["flower"], "Ranunculus")
+        self.assertEqual(data["cultivar"], "New cultivar")
+        self.assertEqual(data["supplier"], "New farm")
+        self.assertEqual(data["received_date"], "2026-06-03")
+        self.assertEqual(data["quantity"], 12)
+        self.assertEqual(data["initial_bloom_stage"], "Bud")
+        self.assertEqual(data["current_stage"], "Showing colour")
+        self.assertEqual(data["notes"], "Updated handling")
+        self.assertEqual(self.client.get(f"/batches/{batch['id']}/observations").json(), observations_before)
+        self.assertEqual(self.client.get(f"/batches/{batch['id']}/outcomes").json(), outcomes_before)
+        self.assertEqual(observations_before[0]["id"], observation["id"])
+
+    def test_batch_update_rejects_invalid_data(self):
+        batch = self.client.post("/batches", json={
+            "flower": "Peony", "received_date": "2026-06-01",
+            "current_stage": "Tight bud", "quantity": 40,
+        }).json()
+        response = self.client.put(f"/batches/{batch['id']}", json={
+            "flower": "Peony", "received_date": "2026-06-01",
+            "initial_bloom_stage": "Tight bud", "quantity": 0,
+        })
+        self.assertEqual(response.status_code, 422)
+
+    def test_batch_update_returns_not_found_for_missing_batch(self):
+        response = self.client.put("/batches/999", json={
+            "flower": "Peony", "received_date": "2026-06-01",
+            "initial_bloom_stage": "Tight bud", "quantity": 10,
+        })
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["detail"], "Batch not found")
 
     def test_observation_requires_existing_batch_and_updates_current_stage(self):
         missing = self.client.post("/batches/999/observations", json={
@@ -175,12 +238,12 @@ class BloomClockApiTests(unittest.TestCase):
 
     def test_create_and_list_event(self):
         response = self.client.post("/events", json={
-            "event_name": "Saturday wedding", "event_date": "2026-06-06",
+            "event_name": "Saturday readiness target", "event_date": "2026-06-06",
             "flower_name": "Peony", "desired_bloom_stage": "Event-ready",
             "required_quantity": 40,
         })
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["event_name"], "Saturday wedding")
+        self.assertEqual(response.json()["event_name"], "Saturday readiness target")
         self.assertEqual(response.json()["flower_name"], "Peony")
         self.assertEqual(len(self.client.get("/events").json()), 1)
         self.assertEqual(len(self.client.get("/api/events").json()), 1)
@@ -219,6 +282,12 @@ class BloomClockApiTests(unittest.TestCase):
 
             async def aretain(self, **payload):
                 self.retained.append(payload["content"])
+                return RetainResponse(
+                    success=True,
+                    bank_id=payload["bank_id"],
+                    items_count=1,
+                    var_async=False,
+                )
 
             async def arecall(self, **payload):
                 return SimpleNamespace(results=[SimpleNamespace(text=text, type="experience") for text in self.retained])
@@ -240,7 +309,7 @@ class BloomClockApiTests(unittest.TestCase):
             self.assertTrue(observation.json()["memory_saved"])
 
             event = self.client.post("/events", json={
-                "event_name": "June wedding", "event_date": "2026-06-08", "flower_name": "Peony",
+                "event_name": "June bloom-stage scenario", "event_date": "2026-06-08", "flower_name": "Peony",
                 "desired_bloom_stage": "Event-ready", "required_quantity": 24,
             })
             self.assertEqual(event.status_code, 201)

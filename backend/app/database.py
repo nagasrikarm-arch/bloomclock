@@ -21,7 +21,8 @@ def initialize_database() -> None:
             token_hash TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             csrf_token TEXT NOT NULL,
-            expires_at TEXT NOT NULL
+            expires_at TEXT NOT NULL,
+            persistent INTEGER NOT NULL DEFAULT 1
         );
         CREATE TABLE IF NOT EXISTS auth_rate_limits (
             ip_hash TEXT PRIMARY KEY,
@@ -66,6 +67,7 @@ def initialize_database() -> None:
         );
         """)
         # Add fields to databases created by earlier BloomClock versions.
+        _ensure_column(db, "sessions", "persistent", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(db, "batches", "supplier", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "batches", "initial_bloom_stage", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "batches", "is_synthetic", "INTEGER NOT NULL DEFAULT 0")

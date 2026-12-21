@@ -10,10 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from app.database import connect
+from app.origins import allowed_frontend_origins
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 COOKIE = "bloomclock_session"
-SESSION_DAYS = 7
+PERSISTENT_SESSION_DAYS = 90
+BROWSER_SESSION_HOURS = 24
+PERSISTENT_RENEWAL_WINDOW = timedelta(days=30)
+BROWSER_RENEWAL_WINDOW = timedelta(hours=12)
 
 
 def owner_id(request):
@@ -26,6 +30,7 @@ def owner_id(request):
 class Credentials(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=12, max_length=128)
+    remember_me: bool = True
 
     @field_validator("email")
     @classmethod
@@ -50,15 +55,23 @@ def _password_matches(password: str, encoded: str) -> bool:
         return False
 
 
-def _new_session(user_id: int):
+def _session_lifetime(persistent: bool) -> timedelta:
+    if persistent:
+        return timedelta(days=PERSISTENT_SESSION_DAYS)
+    return timedelta(hours=BROWSER_SESSION_HOURS)
+
+
+def _new_session(user_id: int, persistent: bool):
     token = secrets.token_urlsafe(32)
     csrf = secrets.token_urlsafe(32)
-    expires = datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)
+    expires = datetime.now(timezone.utc) + _session_lifetime(persistent)
     with connect() as db:
-        db.execute("INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES(?,?,?,?)",
-                   (hashlib.sha256(token.encode()).hexdigest(), user_id, csrf, expires.isoformat()))
+        db.execute(
+            "INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at,persistent) VALUES(?,?,?,?,?)",
+            (hashlib.sha256(token.encode()).hexdigest(), user_id, csrf, expires.isoformat(), int(persistent)),
+        )
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now(timezone.utc).isoformat(),))
-    return token, csrf
+    return token, csrf, expires
 
 
 def _check_rate_limit(request: Request):
@@ -79,40 +92,81 @@ def _check_rate_limit(request: Request):
 
 def _check_origin(request: Request):
     origin = request.headers.get("origin", "").rstrip("/")
-    allowed = {x.strip().rstrip("/") for x in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if x.strip()}
-    if origin and origin not in allowed:
+    if origin and origin not in allowed_frontend_origins():
         raise HTTPException(403, "Origin not allowed")
 
 
-def _set_cookie(response: Response, token: str):
+def _set_cookie(
+    response: Response,
+    token: str,
+    persistent: bool = True,
+    expires_at: datetime | None = None,
+):
     production = os.getenv("COOKIE_SECURE", "true").lower() == "true"
-    response.set_cookie(COOKIE, token, httponly=True, secure=production,
-                        samesite="lax", max_age=SESSION_DAYS * 86400,
-                        path="/", domain=os.getenv("COOKIE_DOMAIN") or None)
+    lifetime = _session_lifetime(persistent)
+    max_age = int(lifetime.total_seconds()) if persistent else None
+    expires = (expires_at or datetime.now(timezone.utc) + lifetime) if persistent else None
+    response.set_cookie(
+        COOKIE,
+        token,
+        httponly=True,
+        secure=production,
+        samesite="lax",
+        max_age=max_age,
+        expires=expires,
+        path="/",
+        domain=os.getenv("COOKIE_DOMAIN") or None,
+    )
 
 
-def current_user(request: Request):
+def current_user(request: Request, response: Response):
     token = request.cookies.get(COOKIE)
     if not token:
         raise HTTPException(401, "Authentication required")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
+    now = datetime.now(timezone.utc)
     with connect() as db:
-        row = db.execute("SELECT u.id,u.email,s.csrf_token,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", (token_hash,)).fetchone()
-    if not row or row["expires_at"] <= datetime.now(timezone.utc).isoformat():
+        row = db.execute(
+            "SELECT u.id,u.email,s.csrf_token,s.expires_at,s.persistent "
+            "FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?",
+            (token_hash,),
+        ).fetchone()
+        if row and datetime.fromisoformat(row["expires_at"]) <= now:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+            row = None
+    if not row:
+        response.delete_cookie(
+            COOKIE,
+            path="/",
+            domain=os.getenv("COOKIE_DOMAIN") or None,
+            secure=os.getenv("COOKIE_SECURE", "true").lower() == "true",
+            httponly=True,
+            samesite="lax",
+        )
         raise HTTPException(401, "Session expired")
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         supplied = request.headers.get("x-csrf-token", "")
         origin = request.headers.get("origin", "")
-        allowed = {x.strip().rstrip("/") for x in os.getenv("FRONTEND_ORIGINS", "").split(",") if x.strip()}
-        if not hmac.compare_digest(supplied, row["csrf_token"]) or (origin and origin.rstrip("/") not in allowed):
+        if not hmac.compare_digest(supplied, row["csrf_token"]) or (
+            origin and origin.rstrip("/") not in allowed_frontend_origins()
+        ):
             raise HTTPException(403, "CSRF validation failed")
+    persistent = bool(row["persistent"])
+    renewal_window = PERSISTENT_RENEWAL_WINDOW if persistent else BROWSER_RENEWAL_WINDOW
+    expires = datetime.fromisoformat(row["expires_at"])
+    renewal_now = datetime.now(timezone.utc)
+    if expires <= renewal_now + renewal_window:
+        expires = renewal_now + _session_lifetime(persistent)
+        with connect() as db:
+            db.execute("UPDATE sessions SET expires_at=? WHERE token_hash=?", (expires.isoformat(), token_hash))
+        _set_cookie(response, token, persistent, expires_at=expires)
     request.state.user_id = row["id"]
     return {"id": row["id"], "email": row["email"], "csrf_token": row["csrf_token"]}
 
 
-def _establish(response: Response, user_id: int):
-    token, csrf = _new_session(user_id)
-    _set_cookie(response, token)
+def _establish(response: Response, user_id: int, persistent: bool):
+    token, csrf, expires = _new_session(user_id, persistent)
+    _set_cookie(response, token, persistent, expires_at=expires)
     return {"csrf_token": csrf}
 
 
@@ -129,7 +183,10 @@ def register(payload: Credentials, request: Request, response: Response):
         if "UNIQUE" in str(exc).upper():
             raise HTTPException(409, "An account with this email already exists") from None
         raise
-    return {"user": {"id": user_id, "email": payload.email}, **_establish(response, user_id)}
+    return {
+        "user": {"id": user_id, "email": payload.email},
+        **_establish(response, user_id, payload.remember_me),
+    }
 
 
 @router.post("/login")
@@ -142,7 +199,10 @@ def login(payload: Credentials, request: Request, response: Response):
         _password_hash(payload.password, bytes(16))
     if not row or not _password_matches(payload.password, row["password_hash"]):
         raise HTTPException(401, "Email or password is incorrect")
-    return {"user": {"id": row["id"], "email": row["email"]}, **_establish(response, row["id"])}
+    return {
+        "user": {"id": row["id"], "email": row["email"]},
+        **_establish(response, row["id"], payload.remember_me),
+    }
 
 
 @router.get("/session")

@@ -1392,6 +1392,12 @@
 .auth-copy { color: var(--text-muted); margin-bottom: 22px; }
 .auth-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; color: var(--text-secondary); font-weight: 600; }
 .auth-field input { min-height: 42px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 9px 11px; background: var(--bg-porcelain); }
+.auth-password-control { position: relative; }
+.auth-password-control input { width: 100%; padding-right: 42px; }
+.auth-password-toggle { position: absolute; top: 50%; right: 7px; display: grid; width: 30px; height: 30px; place-items: center; transform: translateY(-50%); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
+.auth-password-toggle:hover { color: var(--text-primary); }
+.auth-remember { display: flex; align-items: center; gap: 8px; margin: 14px 0; color: var(--text-secondary); font-weight: 500; cursor: pointer; }
+.auth-remember input { accent-color: var(--botanical-green-deep); }
 .auth-field small { color: var(--text-muted); font-weight: 400; }
 .auth-submit { width: 100%; justify-content: center; margin-top: 8px; }
 .auth-error { color: #a23838; margin: 10px 0; }

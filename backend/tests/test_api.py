@@ -2,14 +2,20 @@
 import tempfile
 import unittest
 import hashlib
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from http.cookies import SimpleCookie
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from fastapi import Response
 from fastapi.testclient import TestClient
 from hindsight_client.hindsight_client import RetainResponse
 
 from app import database
+from app.auth import _set_cookie
 from app.main import app
 from app.services.hindsight_service import HindsightOperationError, hindsight_service
 
@@ -59,9 +65,193 @@ class BloomClockApiTests(unittest.TestCase):
         self.assertEqual(anonymous.get("/batches").status_code, 401)
         session = self.client.get("/api/auth/session")
         self.assertEqual(session.status_code, 200)
+        csrf = session.json()["csrf_token"]
+        token = self.client.cookies.get("bloomclock_session")
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        rejected = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": "invalid"})
+        self.assertEqual(rejected.status_code, 403)
+        self.assertEqual(self.client.get("/api/auth/session").status_code, 200)
+        self.client.headers.update({"X-CSRF-Token": csrf})
         self.assertEqual(self.client.post("/api/auth/logout").status_code, 200)
+        with database.connect() as db:
+            revoked = db.execute("SELECT 1 FROM sessions WHERE token_hash=?", (token_hash,)).fetchone()
+        self.assertIsNone(revoked)
         self.assertEqual(self.client.get("/batches").status_code, 401)
         anonymous.close()
+
+    def test_invalid_csrf_and_origin_do_not_renew_session_or_cookie(self):
+        token = self.client.cookies.get("bloomclock_session")
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        expires_at = (datetime.now(timezone.utc) + timedelta(days=20)).isoformat()
+        with database.connect() as db:
+            db.execute("UPDATE sessions SET expires_at=? WHERE token_hash=?", (expires_at, token_hash))
+
+        rejected_csrf = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": "invalid"})
+        self.assertEqual(rejected_csrf.status_code, 403)
+        self.assertNotIn("set-cookie", rejected_csrf.headers)
+        self.assertEqual(self.client.cookies.get("bloomclock_session"), token)
+        with database.connect() as db:
+            row = db.execute("SELECT expires_at FROM sessions WHERE token_hash=?", (token_hash,)).fetchone()
+        self.assertEqual(row["expires_at"], expires_at)
+
+        rejected_origin = self.client.post(
+            "/api/auth/logout",
+            headers={"Origin": "https://attacker.invalid", "X-CSRF-Token": self.client.headers["X-CSRF-Token"]},
+        )
+        self.assertEqual(rejected_origin.status_code, 403)
+        self.assertNotIn("set-cookie", rejected_origin.headers)
+        with database.connect() as db:
+            row = db.execute("SELECT expires_at FROM sessions WHERE token_hash=?", (token_hash,)).fetchone()
+        self.assertEqual(row["expires_at"], expires_at)
+
+    def test_production_origin_registration_and_credentialed_session(self):
+        origin = "https://bloomclock.vercel.app"
+        registration = self.client.post("/api/auth/register", headers={"Origin": origin}, json={
+            "email": "production-origin@example.test", "password": "correct horse battery staple",
+        })
+        self.assertEqual(registration.status_code, 201, registration.text)
+        self.assertEqual(registration.headers.get("access-control-allow-origin"), origin)
+        self.assertEqual(registration.headers.get("access-control-allow-credentials"), "true")
+        self.assertNotIn("password_hash", registration.json()["user"])
+        self.assertIn("httponly", registration.headers.get("set-cookie", "").lower())
+        self.assertIn("samesite=lax", registration.headers.get("set-cookie", "").lower())
+        self.assertIn("max-age=7776000", registration.headers.get("set-cookie", "").lower())
+        self.assertIn("expires=", registration.headers.get("set-cookie", "").lower())
+
+        refreshed = self.client.get("/api/auth/session", headers={"Origin": origin})
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed.json()["user"]["email"], "production-origin@example.test")
+        self.assertEqual(refreshed.headers.get("access-control-allow-origin"), origin)
+        self.assertEqual(refreshed.headers.get("access-control-allow-credentials"), "true")
+
+        browser_restarted = TestClient(app)
+        persisted_token = self.client.cookies.get("bloomclock_session")
+        restored = browser_restarted.get(
+            "/api/auth/session",
+            headers={"Cookie": f"bloomclock_session={persisted_token}"},
+        )
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(restored.json()["user"]["email"], "production-origin@example.test")
+        browser_restarted.close()
+
+        wrong_password = self.client.post("/api/auth/login", headers={"Origin": origin}, json={
+            "email": "production-origin@example.test", "password": "incorrect password value",
+        })
+        self.assertEqual(wrong_password.status_code, 401)
+        login = self.client.post("/api/auth/login", headers={"Origin": origin}, json={
+            "email": "production-origin@example.test", "password": "correct horse battery staple",
+        })
+        self.assertEqual(login.status_code, 200, login.text)
+        self.assertEqual(login.json()["user"]["email"], "production-origin@example.test")
+
+        self.client.headers.update({"Origin": origin, "X-CSRF-Token": login.json()["csrf_token"]})
+        logout = self.client.post("/api/auth/logout")
+        self.assertEqual(logout.status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/session").status_code, 401)
+
+    def test_unchecked_remember_me_uses_session_cookie_and_bounded_server_expiry(self):
+        response = self.client.post("/api/auth/login", json={
+            "email": "owner@example.test",
+            "password": "correct horse battery staple",
+            "remember_me": False,
+        })
+        self.assertEqual(response.status_code, 200)
+        set_cookie = response.headers.get("set-cookie", "").lower()
+        self.assertNotIn("max-age=", set_cookie)
+        self.assertNotIn("expires=", set_cookie)
+
+        token = self.client.cookies.get("bloomclock_session")
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        with database.connect() as db:
+            row = db.execute("SELECT expires_at,persistent FROM sessions WHERE token_hash=?", (token_hash,)).fetchone()
+        self.assertEqual(row["persistent"], 0)
+        expiry = datetime.fromisoformat(row["expires_at"])
+        remaining = expiry - datetime.now(timezone.utc)
+        self.assertGreater(remaining, timedelta(hours=23))
+        self.assertLessEqual(remaining, timedelta(hours=24))
+
+    def test_active_persistent_session_renews_without_duplicate_session(self):
+        token = self.client.cookies.get("bloomclock_session")
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        with database.connect() as db:
+            db.execute(
+                "UPDATE sessions SET expires_at=? WHERE token_hash=?",
+                ((datetime.now(timezone.utc) + timedelta(days=20)).isoformat(), token_hash),
+            )
+            sessions_before = db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+
+        response = self.client.post("/batches", json={
+            "flower": "Peony", "received_date": "2026-06-01", "current_stage": "Bud", "quantity": 5,
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        cookie = SimpleCookie()
+        cookie.load(response.headers["set-cookie"])
+        session_cookie = cookie["bloomclock_session"]
+        self.assertEqual(session_cookie["max-age"], "7776000")
+        self.assertEqual(self.client.cookies.get("bloomclock_session"), token)
+        with database.connect() as db:
+            row = db.execute("SELECT expires_at,persistent FROM sessions WHERE token_hash=?", (token_hash,)).fetchone()
+            sessions_after = db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+        self.assertEqual(row["persistent"], 1)
+        cookie_expiry = parsedate_to_datetime(session_cookie["expires"])
+        database_expiry = datetime.fromisoformat(row["expires_at"])
+        self.assertEqual(cookie_expiry, database_expiry.replace(microsecond=0))
+        self.assertGreater(
+            database_expiry,
+            datetime.now(timezone.utc) + timedelta(days=89),
+        )
+        self.assertEqual(sessions_after, sessions_before)
+
+    def test_production_session_cookie_is_secure_host_only_and_http_only(self):
+        response = Response()
+        with patch.dict("os.environ", {"COOKIE_SECURE": "true", "COOKIE_DOMAIN": ""}, clear=False):
+            _set_cookie(response, "opaque-session-token")
+        cookie = response.headers["set-cookie"].lower()
+        self.assertIn("secure", cookie)
+        self.assertIn("httponly", cookie)
+        self.assertIn("samesite=lax", cookie)
+        self.assertIn("path=/", cookie)
+        self.assertNotIn("domain=", cookie)
+
+    def test_session_schema_migration_preserves_existing_user_and_session(self):
+        legacy_path = Path(self.temp_dir.name) / "legacy-bloomclock.db"
+        db = sqlite3.connect(legacy_path)
+        try:
+            db.executescript("""
+                CREATE TABLE users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    csrf_token TEXT NOT NULL,
+                    expires_at TEXT NOT NULL
+                );
+                INSERT INTO users(email,password_hash) VALUES('legacy@example.test','existing-hash');
+                INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at)
+                    VALUES('existing-token-hash',1,'existing-csrf','2099-01-01T00:00:00+00:00');
+            """)
+        finally:
+            db.close()
+
+        original_path = database.DB_PATH
+        database.DB_PATH = legacy_path
+        try:
+            database.initialize_database()
+            with database.connect() as db:
+                user = db.execute("SELECT email,password_hash FROM users WHERE id=1").fetchone()
+                session = db.execute(
+                    "SELECT token_hash,csrf_token,persistent FROM sessions WHERE token_hash='existing-token-hash'"
+                ).fetchone()
+            self.assertEqual(user["email"], "legacy@example.test")
+            self.assertEqual(user["password_hash"], "existing-hash")
+            self.assertEqual(session["csrf_token"], "existing-csrf")
+            self.assertEqual(session["persistent"], 1)
+        finally:
+            database.DB_PATH = original_path
 
     def test_invalid_login_and_session_expiry(self):
         invalid = self.client.post("/api/auth/login", json={"email": "owner@example.test", "password": "wrong password long"})
@@ -73,6 +263,7 @@ class BloomClockApiTests(unittest.TestCase):
         with database.connect() as db:
             db.execute("UPDATE sessions SET expires_at='2000-01-01T00:00:00+00:00' WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
         self.assertEqual(self.client.get("/api/auth/session").status_code, 401)
+        self.assertEqual(self.client.get("/batches").status_code, 401)
 
     def test_auth_rejects_untrusted_origins(self):
         response = self.client.post("/api/auth/register", headers={"Origin": "https://attacker.invalid"}, json={
@@ -401,6 +592,22 @@ class BloomClockApiTests(unittest.TestCase):
             "Origin": "http://127.0.0.1:5173", "Access-Control-Request-Method": "GET",
         })
         self.assertEqual(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:5173")
+
+    def test_cors_rejects_untrusted_origin_and_allows_credentials_for_production(self):
+        production = self.client.options("/api/auth/login", headers={
+            "Origin": "https://bloomclock.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-csrf-token",
+        })
+        self.assertEqual(production.headers.get("access-control-allow-origin"), "https://bloomclock.vercel.app")
+        self.assertEqual(production.headers.get("access-control-allow-credentials"), "true")
+        self.assertIn("content-type", production.headers.get("access-control-allow-headers", "").lower())
+
+        untrusted = self.client.options("/api/auth/login", headers={
+            "Origin": "https://attacker.invalid",
+            "Access-Control-Request-Method": "POST",
+        })
+        self.assertIsNone(untrusted.headers.get("access-control-allow-origin"))
 
 
 if __name__ == "__main__":

@@ -90,7 +90,7 @@ The application mounts the workflow and memory routers both at `/api` and at unp
 
 ## Authentication and ownership
 
-Passwords use scrypt. Random opaque session tokens are stored as SHA-256 hashes, expire after seven days, and are delivered in HttpOnly cookies. State-changing endpoints require a matching CSRF token and allowlisted Origin. User IDs are obtained from the server-side session, never request payloads. Additive schema migration leaves pre-authentication rows unowned and inaccessible rather than assigning them to an arbitrary first account.
+Passwords use scrypt. Random opaque session tokens are stored as SHA-256 hashes with finite expirations. The default “Keep me logged in” option sets a Secure, HttpOnly, SameSite=Lax cookie for 90 days; active sessions extend the same database row when 30 days or less remain. An unchecked option uses a browser-session cookie and a 24-hour server expiry, renewed while active. State-changing endpoints require a matching CSRF token and allowlisted Origin. User IDs are obtained from the server-side session, never request payloads. Additive migrations preserve existing users and sessions, and leave pre-authentication workflow rows unowned and inaccessible rather than assigning them to an arbitrary first account.
 
 ## Hindsight behavior
 

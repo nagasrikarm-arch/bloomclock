@@ -102,7 +102,7 @@ The root [`.env.example`](.env.example) lists supported local settings without c
 | Variable | Used by | Default / purpose |
 | --- | --- | --- |
 | `BLOOMCLOCK_DB_PATH` | Backend | `backend/bloomclock.db`; optional SQLite file path |
-| `FRONTEND_ORIGINS` | Backend | `http://localhost:5173,http://127.0.0.1:5173`; comma-separated CORS origins |
+| `FRONTEND_ORIGINS` | Backend | `https://bloomclock.vercel.app,http://localhost:5173,http://127.0.0.1:5173`; comma-separated exact origins |
 | `FRONTEND_ORIGIN` | Backend | Optional additional CORS origin |
 | `VITE_API_BASE_URL` | Frontend | `/api`; retain same-origin routing through the Vercel rewrite |
 | `VITE_BACKEND_ORIGIN` | Vite dev server | `http://localhost:8000`; proxy target for `/api` and `/health` |
@@ -139,7 +139,7 @@ The root [`render.yaml`](render.yaml) defines the FastAPI web service, its start
 | Persistent disk mount | `/var/data` (1 GB; paid Render plan required) |
 | `BLOOMCLOCK_DB_PATH` | `/var/data/bloomclock.db` |
 
-Set `FRONTEND_ORIGINS` to the exact Vercel production origin(s), comma-separated and without trailing slashes. `COOKIE_SECURE=true` is set by the Blueprint. The configured origin is checked for authentication and CSRF protection. Do not configure Hindsight credentials for public accounts: its shared-bank integration is disabled at the API until per-user memory isolation is implemented and verified. Any previously exposed Hindsight key must be rotated and must not be reused.
+Set Render's `FRONTEND_ORIGINS` to `https://bloomclock.vercel.app,http://localhost:5173,http://127.0.0.1:5173` (plus any exact custom production domain, comma-separated and without trailing slashes). Add a Vercel preview URL only by its exact origin; do not allow all `*.vercel.app` hosts. `COOKIE_SECURE=true` is set by the Blueprint; leave `COOKIE_DOMAIN` unset so the HttpOnly cookie remains host-only through Vercel's same-origin `/api` rewrite. CORS, authentication Origin checks, and CSRF checks use the same exact-origin allowlist. Do not configure Hindsight credentials for public accounts: its shared-bank integration is disabled at the API until per-user memory isolation is implemented and verified. Any previously exposed Hindsight key must be rotated and must not be reused.
 
 The persistent disk keeps SQLite records through service restarts and redeploys. This single-instance SQLite setup is not suitable for horizontal scaling; arrange backups and migrate to PostgreSQL before scaling. Additive migrations preserve prior records, which remain unassigned and invisible to accounts until an explicit reviewed ownership-assignment process exists.
 
@@ -151,9 +151,9 @@ Create a Vercel project from this repository with **Root Directory** `frontend`,
 | --- | --- |
 | `VITE_API_BASE_URL` | `/api` (default; keep same-origin requests through the Vercel rewrite) |
 
-The checked-in `frontend/vercel.json` forwards `/api/*` to `https://bloomclock-api.onrender.com/api/*`. Keep the Render service name/hostname aligned with this rewrite; if the Render hostname changes, update the rewrite and redeploy Vercel. Add the exact Vercel production origin (and any custom production domain) to Render's `FRONTEND_ORIGINS`. This same-origin route keeps the secure HttpOnly session cookie first-party.
+The checked-in `frontend/vercel.json` forwards `/api/*` to `https://bloomclock-76ah.onrender.com/api/*`. Keep the Render service name/hostname aligned with this rewrite; if the Render hostname changes, update the rewrite and redeploy Vercel. Add the exact Vercel production origin (and any custom production domain) to Render's `FRONTEND_ORIGINS`. This same-origin route keeps the secure HttpOnly session cookie first-party.
 
-BloomClock now requires registration/login for all workflow and planning APIs. Passwords use scrypt hashes; opaque sessions are stored hashed, expire after seven days, and use HttpOnly cookies plus CSRF checks. Registration is open and email verification/password recovery are not implemented because no mail provider is configured. Users should use a unique password and contact an operator for account recovery. Existing SQLite records with no owner remain preserved but are not exposed to new accounts. The Hindsight endpoints report a safe disabled state until memory is separated per user.
+BloomClock now requires registration/login for all workflow and planning APIs. Passwords use scrypt hashes; opaque session tokens are stored hashed, delivered in HttpOnly cookies, and protected by CSRF checks. “Keep me logged in” is enabled by default for a 90-day persistent cookie; active sessions renew their 90-day expiry when 30 days or less remain. Unchecked sessions use a browser-session cookie and a 24-hour server-side expiry, renewed while active. Registration also starts a persistent session. The session table migration is additive and preserves existing users and sessions. Registration is open and email verification/password recovery are not implemented because no mail provider is configured. Users should use a unique password and contact an operator for account recovery. Existing SQLite records with no owner remain preserved but are not exposed to new accounts. The Hindsight endpoints report a safe disabled state until memory is separated per user.
 
 ## Demo workflow
 
